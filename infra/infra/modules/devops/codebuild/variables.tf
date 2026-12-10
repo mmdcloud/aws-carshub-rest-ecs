@@ -1,11 +1,16 @@
 variable "cache_bucket_name" {
-  description = "Name of the S3 bucket for caching"
+  description = "Name of the S3 bucket for caching and build logs"
   type        = string
   default     = ""
 }
 
 variable "role" {
-  description = "Name of the IAM role for CodeBuild"
+  description = "IAM role ARN for CodeBuild"
+  type        = string
+}
+
+variable "encryption_key" {
+  description = "Optional KMS key ARN for encrypting build artifacts"
   type        = string
   default     = ""
 }
@@ -19,90 +24,115 @@ variable "force_destroy_cache_bucket" {
 variable "codebuild_project_name" {
   description = "Name of the CodeBuild project"
   type        = string
-  default     = ""
 }
+
 variable "codebuild_project_description" {
-  description = "Name of the CodeBuild project"
+  description = "Description of the CodeBuild project"
   type        = string
   default     = ""
 }
+
 variable "build_timeout" {
-  description = "Name of the CodeBuild project"
-  type        = string
-  default     = ""
+  description = "Build timeout in minutes"
+  type        = number
+  default     = 60
 }
+
+variable "artifacts_type" {
+  description = "Artifacts output type (CODEPIPELINE, NO_ARTIFACTS, S3)"
+  type        = string
+  default     = "CODEPIPELINE"
+}
+
 variable "compute_type" {
-  description = "Name of the CodeBuild project"
+  description = "Compute resources for the build environment"
   type        = string
-  default     = ""
+  default     = "BUILD_GENERAL1_SMALL"
 }
+
 variable "env_image" {
-  description = "Name of the CodeBuild project"
+  description = "Docker image for build environment"
   type        = string
-  default     = ""
+  default     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
 }
+
 variable "env_type" {
-  description = "Name of the CodeBuild project"
+  description = "Type of build environment"
   type        = string
-  default     = ""
+  default     = "LINUX_CONTAINER"
 }
+
 variable "image_pull_credentials_type" {
-  description = "Name of the CodeBuild project"
+  description = "Credentials type for pulling build image"
   type        = string
-  default     = ""
+  default     = "CODEBUILD"
 }
+
 variable "privileged_mode" {
-  description = "Name of the CodeBuild project"
-  type        = string
-  default     = ""
+  description = "Whether Docker daemon privileged mode is enabled"
+  type        = bool
+  default     = false
 }
 
 variable "environment_variables" {
   description = "Environment variables for the CodeBuild project"
   type = list(object({
-    name   = string
+    name  = string
     value = string
-  }))  
-  default     = []
+  }))
+  default = []
 }
 
 variable "fetch_submodules" {
-  description = "Name of the CodeBuild project"
+  description = "Whether to fetch git submodules"
   type        = bool
-  default     = false  
+  default     = false
 }
 
 variable "source_version" {
-  description = "Name of the CodeBuild project"
+  description = "Git branch/tag/commit when not using CODEPIPELINE source"
   type        = string
-  default     = ""  
+  default     = ""
 }
 
 variable "source_type" {
-  description = "Name of the CodeBuild project"
+  description = "Source repository type (CODEPIPELINE, GITHUB, S3, etc.)"
   type        = string
-  default     = ""
+  default     = "CODEPIPELINE"
 }
 
 variable "source_location" {
-  description = "Name of the CodeBuild project"
+  description = "Source location when not using CODEPIPELINE source"
   type        = string
   default     = ""
 }
 
-variable "source_git_clone_depth"  {
-  description = "Name of the CodeBuild project"
+variable "source_git_clone_depth" {
+  description = "Git clone depth when not using CODEPIPELINE source"
+  type        = number
+  default     = 1
+}
+
+variable "buildspec" {
+  description = "Inline buildspec YAML or relative buildspec path"
   type        = string
   default     = ""
 }
 
 variable "cloudwatch_group_name" {
-  description = "Name of the CodeBuild project"
+  description = "CloudWatch Logs group name"
   type        = string
   default     = ""
 }
+
 variable "cloudwatch_stream_name" {
-  description = "Name of the CodeBuild project"
+  description = "CloudWatch Logs stream name"
   type        = string
   default     = ""
+}
+
+variable "tags" {
+  description = "Tags for the CodeBuild project"
+  type        = map(string)
+  default     = {}
 }

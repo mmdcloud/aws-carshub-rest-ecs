@@ -14,7 +14,7 @@ resource "random_id" "id" {
 }
 
 # -----------------------------------------------------------------------------------------
-# Globally unique S3 bucket naming and certificates
+# Globally unique S3 bucket naming
 # -----------------------------------------------------------------------------------------
 locals {
   account_id = data.aws_caller_identity.current.account_id
@@ -25,30 +25,15 @@ locals {
   backend_lb_logs_bucket_name   = "carshub-backend-lb-logs-${local.account_id}-${var.env}-${var.region}"
   media_signed_code_bucket_name = "carshub-media-signed-code-${local.account_id}-${var.env}-${var.region}"
 
-  certificate_arn = var.certificate_arn != "" ? var.certificate_arn : (length(aws_acm_certificate.cert) > 0 ? aws_acm_certificate.cert[0].arn : "")
-}
+  frontend_http_listener_forward = var.certificate_arn == "" ? {
+    target_group_key = "carshub_frontend_lb_target_group"
+  } : null
 
-# -----------------------------------------------------------------------------------------
-# ACM Certificate for HTTPS/TLS
-# -----------------------------------------------------------------------------------------
-resource "aws_acm_certificate" "cert" {
-  count             = var.certificate_arn == "" ? 1 : 0
-  domain_name       = var.domain_name
-  validation_method = "DNS"
-
-  subject_alternative_names = [
-    "*.${var.domain_name}"
-  ]
-
-  tags = {
-    Name        = "carshub-acm-cert-${var.env}-${var.region}"
-    Environment = var.env
-    Project     = var.project
-  }
-
-  lifecycle {
-    create_before_destroy = true
-  }
+  frontend_http_listener_redirect = var.certificate_arn != "" ? {
+    port        = "443"
+    protocol    = "HTTPS"
+    status_code = "HTTP_301"
+  } : null
 }
 
 # -----------------------------------------------------------------------------------------
@@ -66,9 +51,9 @@ module "carshub_vpc" {
   enable_dns_support      = true
   create_igw              = true
   map_public_ip_on_launch = true
-  enable_nat_gateway      = true
+  enable_nat_gateway      = false
   single_nat_gateway      = false
-  one_nat_gateway_per_az  = true
+  one_nat_gateway_per_az  = false
   tags = {
     Name        = "carshub-vpc-${var.env}-${var.region}"
     Environment = "${var.env}"
@@ -299,12 +284,16 @@ module "carshub_vpc_endpoint_sg" {
   vpc_id = module.carshub_vpc.vpc_id
   ingress_rules = [
     {
-      description     = "HTTPS from Lambda and Backend ECS"
-      from_port       = 443
-      to_port         = 443
-      protocol        = "tcp"
-      security_groups = [module.carshub_lambda_sg.id, module.carshub_ecs_backend_sg.id]
-      cidr_blocks     = []
+      description = "HTTPS from Lambda, Frontend ECS, and Backend ECS"
+      from_port   = 443
+      to_port     = 443
+      protocol    = "tcp"
+      security_groups = [
+        module.carshub_lambda_sg.id,
+        module.carshub_ecs_frontend_sg.id,
+        module.carshub_ecs_backend_sg.id
+      ]
+      cidr_blocks = []
     }
   ]
   egress_rules = [
@@ -1132,6 +1121,9 @@ resource "aws_lambda_layer_version" "python_layer" {
   compatible_runtimes = ["python3.12"]
 }
 
+# -----------------------------------------------------------------------------------------
+# VPC Endpoints (Private Subnet Connectivity Without NAT Gateway)
+# -----------------------------------------------------------------------------------------
 resource "aws_vpc_endpoint" "secretsmanager" {
   vpc_id              = module.carshub_vpc.vpc_id
   service_name        = "com.amazonaws.${var.region}.secretsmanager"
@@ -1139,6 +1131,67 @@ resource "aws_vpc_endpoint" "secretsmanager" {
   subnet_ids          = module.carshub_vpc.private_subnets
   security_group_ids  = [module.carshub_vpc_endpoint_sg.id]
   private_dns_enabled = true
+  tags = {
+    Name        = "carshub-secretsmanager-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
+}
+
+resource "aws_vpc_endpoint" "ecr_api" {
+  vpc_id              = module.carshub_vpc.vpc_id
+  service_name        = "com.amazonaws.${var.region}.ecr.api"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = module.carshub_vpc.private_subnets
+  security_group_ids  = [module.carshub_vpc_endpoint_sg.id]
+  private_dns_enabled = true
+  tags = {
+    Name        = "carshub-ecr-api-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
+}
+
+resource "aws_vpc_endpoint" "ecr_dkr" {
+  vpc_id              = module.carshub_vpc.vpc_id
+  service_name        = "com.amazonaws.${var.region}.ecr.dkr"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = module.carshub_vpc.private_subnets
+  security_group_ids  = [module.carshub_vpc_endpoint_sg.id]
+  private_dns_enabled = true
+  tags = {
+    Name        = "carshub-ecr-dkr-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
+}
+
+resource "aws_vpc_endpoint" "logs" {
+  vpc_id              = module.carshub_vpc.vpc_id
+  service_name        = "com.amazonaws.${var.region}.logs"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = module.carshub_vpc.private_subnets
+  security_group_ids  = [module.carshub_vpc_endpoint_sg.id]
+  private_dns_enabled = true
+  tags = {
+    Name        = "carshub-logs-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
+}
+
+resource "aws_vpc_endpoint" "ssmmessages" {
+  vpc_id              = module.carshub_vpc.vpc_id
+  service_name        = "com.amazonaws.${var.region}.ssmmessages"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = module.carshub_vpc.private_subnets
+  security_group_ids  = [module.carshub_vpc_endpoint_sg.id]
+  private_dns_enabled = true
+  tags = {
+    Name        = "carshub-ssmmessages-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
 }
 
 resource "aws_vpc_endpoint" "s3" {
@@ -1146,6 +1199,11 @@ resource "aws_vpc_endpoint" "s3" {
   service_name      = "com.amazonaws.${var.region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = module.carshub_vpc.private_route_table_ids
+  tags = {
+    Name        = "carshub-s3-vpce-${var.env}-${var.region}"
+    Environment = var.env
+    Project     = var.project
+  }
 }
 
 # Lambda function to update media metadata in RDS database
@@ -1169,8 +1227,8 @@ module "carshub_media_update_function" {
   }
   handler                 = "lambda.lambda_handler"
   runtime                 = "python3.12"
-  s3_bucket               = module.carshub_media_update_function_code_signed.bucket
-  s3_key                  = "lambda.zip"
+  s3_bucket               = module.carshub_media_update_function_code.bucket
+  s3_key                  = module.carshub_media_update_function_code.objects[0].key
   layers                  = [aws_lambda_layer_version.python_layer.arn]
   code_signing_config_arn = module.carshub_signing_profile.config_arn
   tags = {
@@ -1178,6 +1236,7 @@ module "carshub_media_update_function" {
     Environment = "${var.env}"
     Project     = var.project
   }
+  depends_on = [module.carshub_media_update_function_code]
 }
 
 # -----------------------------------------------------------------------------------------
@@ -1256,28 +1315,47 @@ module "carshub_frontend_lb" {
   access_logs = {
     bucket = "${module.carshub_frontend_lb_logs.bucket}"
   }
-  listeners = {
-    carshub_frontend_lb_http_listener = {
-      port     = 80
-      protocol = "HTTP"
-      redirect = {
-        port        = "443"
-        protocol    = "HTTPS"
-        status_code = "HTTP_301"
+  listeners = merge(
+    {
+      carshub_frontend_lb_http_listener = {
+        port     = 80
+        protocol = "HTTP"
+        forward  = local.frontend_http_listener_forward
+        redirect = local.frontend_http_listener_redirect
       }
-    }
-    carshub_frontend_lb_https_listener = {
-      port            = 443
-      protocol        = "HTTPS"
-      ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-      certificate_arn = local.certificate_arn
-      forward = {
-        target_group_key = "carshub_frontend_lb_target_group"
+    },
+    var.certificate_arn != "" ? {
+      carshub_frontend_lb_https_listener = {
+        port            = 443
+        protocol        = "HTTPS"
+        ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+        certificate_arn = var.certificate_arn
+        forward = {
+          target_group_key = "carshub_frontend_lb_target_group"
+        }
       }
-    }
-  }
+    } : {}
+  )
   target_groups = {
     carshub_frontend_lb_target_group = {
+      name             = "carshub-fe-blue-${var.env}"
+      backend_protocol = "HTTP"
+      backend_port     = 3000
+      target_type      = "ip"
+      vpc_id           = module.carshub_vpc.vpc_id
+      health_check = {
+        enabled             = true
+        healthy_threshold   = 3
+        interval            = 30
+        path                = "/auth/signin"
+        port                = 3000
+        protocol            = "HTTP"
+        unhealthy_threshold = 3
+      }
+      create_attachment = false
+    }
+    carshub_frontend_lb_green_target_group = {
+      name             = "carshub-fe-green-${var.env}"
       backend_protocol = "HTTP"
       backend_port     = 3000
       target_type      = "ip"
@@ -1326,18 +1404,27 @@ module "carshub_backend_lb" {
         target_group_key = "carshub_backend_lb_target_group"
       }
     }
-    carshub_backend_lb_https_listener = {
-      port            = 443
-      protocol        = "HTTPS"
-      ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-      certificate_arn = local.certificate_arn
-      forward = {
-        target_group_key = "carshub_backend_lb_target_group"
-      }
-    }
   }
   target_groups = {
     carshub_backend_lb_target_group = {
+      name             = "carshub-be-blue-${var.env}"
+      backend_protocol = "HTTP"
+      backend_port     = 3000
+      target_type      = "ip"
+      vpc_id           = module.carshub_vpc.vpc_id
+      health_check = {
+        enabled             = true
+        healthy_threshold   = 3
+        interval            = 30
+        path                = "/"
+        port                = "3000"
+        protocol            = "HTTP"
+        unhealthy_threshold = 3
+      }
+      create_attachment = false
+    }
+    carshub_backend_lb_green_target_group = {
+      name             = "carshub-be-green-${var.env}"
       backend_protocol = "HTTP"
       backend_port     = 3000
       target_type      = "ip"
@@ -1520,18 +1607,19 @@ module "carshub_cluster" {
   cluster_name = "carshub-ecs-cluster-${var.env}-${var.region}"
   services = {
     ecs_frontend = {
-      enable_autoscaling        = false
-      create_task_exec_iam_role = false
-      create_tasks_iam_role     = false
-      task_exec_iam_role_arn    = module.ecs_task_execution_role.arn
-      tasks_iam_role_arn        = module.ecs_task_role.arn
-      cpu                       = 2048
-      memory                    = 4096
-      desired_count             = 2
-      assign_public_ip          = false
-      enable_execute_command    = true
+      enable_autoscaling             = false
+      create_task_exec_iam_role      = false
+      create_tasks_iam_role          = false
+      task_exec_iam_role_arn         = module.ecs_task_execution_role.arn
+      tasks_iam_role_arn             = module.ecs_task_role.arn
+      ignore_task_definition_changes = true
+      cpu                            = 2048
+      memory                         = 4096
+      desired_count                  = 2
+      assign_public_ip               = false
+      enable_execute_command         = true
       deployment_controller = {
-        type = "ECS"
+        type = "CODE_DEPLOY"
       }
       network_mode = "awsvpc"
       runtime_platform = {
@@ -1609,18 +1697,19 @@ module "carshub_cluster" {
     }
 
     ecs_backend = {
-      enable_autoscaling        = false
-      create_task_exec_iam_role = false
-      create_tasks_iam_role     = false
-      task_exec_iam_role_arn    = module.ecs_task_execution_role.arn
-      tasks_iam_role_arn        = module.ecs_task_role.arn
-      cpu                       = 2048
-      memory                    = 4096
-      desired_count             = 2
-      assign_public_ip          = false
-      enable_execute_command    = true
+      enable_autoscaling             = false
+      create_task_exec_iam_role      = false
+      create_tasks_iam_role          = false
+      task_exec_iam_role_arn         = module.ecs_task_execution_role.arn
+      tasks_iam_role_arn             = module.ecs_task_role.arn
+      ignore_task_definition_changes = true
+      cpu                            = 2048
+      memory                         = 4096
+      desired_count                  = 2
+      assign_public_ip               = false
+      enable_execute_command         = true
       deployment_controller = {
-        type = "ECS"
+        type = "CODE_DEPLOY"
       }
       network_mode = "awsvpc"
       runtime_platform = {
@@ -1721,7 +1810,12 @@ module "carshub_cluster" {
     module.carshub_frontend_ecs_log_group,
     module.carshub_backend_ecs_log_group,
     module.ecs_task_execution_role,
-    module.ecs_task_role
+    module.ecs_task_role,
+    aws_vpc_endpoint.ecr_api,
+    aws_vpc_endpoint.ecr_dkr,
+    aws_vpc_endpoint.logs,
+    aws_vpc_endpoint.s3,
+    aws_vpc_endpoint.secretsmanager
   ]
 }
 

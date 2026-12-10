@@ -1,6 +1,19 @@
-variable "bucket_name" {}
-variable "force_destroy" {}
-variable "versioning_enabled" {}
+variable "bucket_name" {
+  type = string
+}
+variable "force_destroy" {
+  type    = bool
+  default = false
+}
+variable "versioning_enabled" {
+  type    = string
+  default = "Enabled"
+}
+variable "kms_key_arn" {
+  description = "Optional KMS key ARN for bucket server-side encryption"
+  type        = string
+  default     = ""
+}
 variable "objects" {
   type = list(object({
     source = string
@@ -38,25 +51,22 @@ variable "bucket_notification" {
   }
 }
 variable "block_public_acls" {
-  default = false
+  type    = bool
+  default = true
 }
 variable "block_public_policy" {
-  default = false
+  type    = bool
+  default = true
 }
 variable "ignore_public_acls" {
-  default = false
+  type    = bool
+  default = true
 }
 variable "restrict_public_buckets" {
-  default = false
+  type    = bool
+  default = true
 }
-# variable "lifecycle_policies" {
-#   type = list(object({
-#     id     = string
-#     status = string
-#     prefix = string
-#     tags   = map(string)
-#     expiration_days = number
-#     noncurrent_version_expiration_days = number
-#   }))
-#   default = []
-# }
+variable "tags" {
+  type    = map(string)
+  default = {}
+}

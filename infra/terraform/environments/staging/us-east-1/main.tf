@@ -84,7 +84,7 @@ module "carshub_backend_lb_sg" {
       from_port       = 80
       to_port         = 80
       protocol        = "tcp"
-      security_groups = [module.carshub_frontend_lb_sg.id]
+      security_groups = [module.carshub_ecs_frontend_sg.id]
       cidr_blocks     = []
     },
     {
@@ -92,7 +92,7 @@ module "carshub_backend_lb_sg" {
       from_port       = 443
       to_port         = 443
       protocol        = "tcp"
-      security_groups = [module.carshub_frontend_lb_sg.id]
+      security_groups = [module.carshub_ecs_frontend_sg.id]
       cidr_blocks     = []
     }
   ]
@@ -151,8 +151,8 @@ module "carshub_ecs_backend_sg" {
   ingress_rules = [
     {
       description     = "Traffic from Backend ALB"
-      from_port       = 80
-      to_port         = 80
+      from_port       = 3000
+      to_port         = 3000
       protocol        = "tcp"
       security_groups = [module.carshub_backend_lb_sg.id]
       cidr_blocks     = []
@@ -1111,6 +1111,24 @@ module "carshub_frontend_lb" {
   }
   target_groups = {
     carshub_frontend_lb_target_group = {
+      name             = "carshub-fe-blue-${var.env}"
+      backend_protocol = "HTTP"
+      backend_port     = 3000
+      target_type      = "ip"
+      vpc_id           = module.carshub_vpc.vpc_id
+      health_check = {
+        enabled             = true
+        healthy_threshold   = 3
+        interval            = 30
+        path                = "/auth/signin"
+        port                = 3000
+        protocol            = "HTTP"
+        unhealthy_threshold = 3
+      }
+      create_attachment = false
+    }
+    carshub_frontend_lb_green_target_group = {
+      name             = "carshub-fe-green-${var.env}"
       backend_protocol = "HTTP"
       backend_port     = 3000
       target_type      = "ip"
@@ -1162,8 +1180,9 @@ module "carshub_backend_lb" {
   }
   target_groups = {
     carshub_backend_lb_target_group = {
+      name             = "carshub-be-blue-${var.env}"
       backend_protocol = "HTTP"
-      backend_port     = 80
+      backend_port     = 3000
       target_type      = "ip"
       vpc_id           = module.carshub_vpc.vpc_id
       health_check = {
@@ -1171,7 +1190,24 @@ module "carshub_backend_lb" {
         healthy_threshold   = 3
         interval            = 30
         path                = "/"
-        port                = 80
+        port                = 3000
+        protocol            = "HTTP"
+        unhealthy_threshold = 3
+      }
+      create_attachment = false
+    }
+    carshub_backend_lb_green_target_group = {
+      name             = "carshub-be-green-${var.env}"
+      backend_protocol = "HTTP"
+      backend_port     = 3000
+      target_type      = "ip"
+      vpc_id           = module.carshub_vpc.vpc_id
+      health_check = {
+        enabled             = true
+        healthy_threshold   = 3
+        interval            = 30
+        path                = "/"
+        port                = 3000
         protocol            = "HTTP"
         unhealthy_threshold = 3
       }
@@ -1241,7 +1277,7 @@ module "ecs_task_execution_role" {
         ]
     }
     EOF
-    tags = {
+  tags = {
     Name        = "carshub-ecs-task-execution-role-${var.env}-${var.region}"
     Environment = "${var.env}"
     Project     = var.project
@@ -1279,14 +1315,15 @@ module "carshub_cluster" {
   cluster_name = "carshub-ecs-cluster-${var.env}-${var.region}"
   services = {
     ecs_frontend = {
-      cpu                    = 2048
-      memory                 = 4096
-      task_exec_iam_role_arn = module.ecs_task_execution_role.arn
-      iam_role_arn           = module.ecs_task_execution_role.arn
-      desired_count          = 2
-      assign_public_ip       = false
+      cpu                            = 2048
+      memory                         = 4096
+      task_exec_iam_role_arn         = module.ecs_task_execution_role.arn
+      iam_role_arn                   = module.ecs_task_execution_role.arn
+      ignore_task_definition_changes = true
+      desired_count                  = 2
+      assign_public_ip               = false
       deployment_controller = {
-        type = "ECS"
+        type = "CODE_DEPLOY"
       }
       network_mode = "awsvpc"
       runtime_platform = {
@@ -1303,7 +1340,7 @@ module "carshub_cluster" {
           essential = true
           image     = "${module.carshub_frontend_container_registry.repository_url}:latest"
           healthCheck = {
-            command = ["CMD-SHELL", "curl -f http://localhost:3000/auth/signin || exit 1"]
+            command = ["CMD-SHELL", "wget -qO- http://localhost:3000/auth/signin || exit 1"]
           }
           ulimits = [
             {
@@ -1322,8 +1359,12 @@ module "carshub_cluster" {
           ]
           environment = [
             {
+              name  = "HOSTNAME"
+              value = "0.0.0.0"
+            },
+            {
               name  = "BASE_URL"
-              value = "${module.carshub_backend_lb.dns_name}"
+              value = "http://${module.carshub_backend_lb.dns_name}"
             }
           ]
           readonlyRootFilesystem = false
@@ -1357,14 +1398,15 @@ module "carshub_cluster" {
     }
 
     ecs_backend = {
-      cpu                    = 2048
-      memory                 = 4096
-      task_exec_iam_role_arn = module.ecs_task_execution_role.arn
-      iam_role_arn           = module.ecs_task_execution_role.arn
-      desired_count          = 2
-      assign_public_ip       = false
+      cpu                            = 2048
+      memory                         = 4096
+      task_exec_iam_role_arn         = module.ecs_task_execution_role.arn
+      iam_role_arn                   = module.ecs_task_execution_role.arn
+      ignore_task_definition_changes = true
+      desired_count                  = 2
+      assign_public_ip               = false
       deployment_controller = {
-        type = "ECS"
+        type = "CODE_DEPLOY"
       }
       network_mode = "awsvpc"
       runtime_platform = {
@@ -1381,7 +1423,7 @@ module "carshub_cluster" {
           essential = true
           image     = "${module.carshub_backend_container_registry.repository_url}:latest"
           healthCheck = {
-            command = ["CMD-SHELL", "curl -f http://localhost:80 || exit 1"]
+            command = ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ || exit 1"]
           }
           ulimits = [
             {
@@ -1391,6 +1433,10 @@ module "carshub_cluster" {
             }
           ]
           environment = [
+            {
+              name  = "PORT"
+              value = "3000"
+            },
             {
               name  = "DB_PATH"
               value = "${module.carshub_db.address}"
@@ -1413,8 +1459,8 @@ module "carshub_cluster" {
           portMappings = [
             {
               name          = "ecs_backend"
-              containerPort = 80
-              hostPort      = 80
+              containerPort = 3000
+              hostPort      = 3000
               protocol      = "tcp"
             }
           ]
@@ -1439,7 +1485,7 @@ module "carshub_cluster" {
         service = {
           target_group_arn = module.carshub_backend_lb.target_groups["carshub_backend_lb_target_group"].arn
           container_name   = "ecs_backend"
-          container_port   = 80
+          container_port   = 3000
         }
       }
       subnet_ids                    = module.carshub_vpc.private_subnets

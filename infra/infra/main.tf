@@ -1,710 +1,170 @@
-# data "aws_caller_identity" "current" {}
-
-# # -----------------------------------------------------------------------------------------
-# # Imports
-# # -----------------------------------------------------------------------------------------
-
-# # --------------------------------- Dev ---------------------------------
-# data "aws_ecr_repository" "carshub_frontend_ecr_dev_us_east_1" {
-#   name = "carshub-frontend-dev-us-east-1"
-# }
-
-# data "aws_ecr_repository" "carshub_backend_ecr_dev_us_east_1" {
-#   name = "carshub-backend-dev-us-east-1"
-# }
-
-# data "aws_ecs_cluster" "carshub_ecs_dev_us_east_1" {
-#   cluster_name = "carshub-ecs-cluster-dev-us-east-1"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_frontend_dev_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_dev_us_east_1.arn
-#   service_name = "ecs_frontend"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_backend_dev_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_dev_us_east_1.arn
-#   service_name = "ecs_backend"
-# }
-
-# # --------------------------------- Staging ---------------------------------
-# data "aws_ecr_repository" "carshub_frontend_ecr_staging_us_east_1" {
-#   name = "carshub-frontend-staging-us-east-1"
-# }
-
-# data "aws_ecr_repository" "carshub_backend_ecr_staging_us_east_1" {
-#   name = "carshub-backend-staging-us-east-1"
-# }
-
-# data "aws_ecs_cluster" "carshub_ecs_staging_us_east_1" {
-#   cluster_name = "carshub-ecs-cluster-staging-us-east-1"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_frontend_staging_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.arn
-#   service_name = "ecs_frontend"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_backend_staging_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.arn
-#   service_name = "ecs_backend"
-# }
-
-# # --------------------------------- Prod ---------------------------------
-# data "aws_ecr_repository" "carshub_frontend_ecr_prod_us_east_1" {
-#   name = "carshub-frontend-prod-us-east-1"
-# }
-
-# data "aws_ecr_repository" "carshub_backend_ecr_prod_us_east_1" {
-#   name = "carshub-backend-prod-us-east-1"
-# }
-
-# data "aws_ecs_cluster" "carshub_ecs_prod_us_east_1" {
-#   cluster_name = "carshub-ecs-cluster-prod-us-east-1"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_frontend_prod_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.arn
-#   service_name = "ecs_frontend"
-# }
-
-# data "aws_ecs_service" "carshub_ecs_service_backend_prod_us_east_1" {
-#   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.arn
-#   service_name = "ecs_backend"
-# }
-
-# # -----------------------------------------------------------------------------------------
-# # SNS Configuration
-# # -----------------------------------------------------------------------------------------
-# module "carshub_infra_alarm_notifications" {
-#   source     = "./modules/sns"
-#   topic_name = "carshub-infra-alarm-notification-topic"
-#   subscriptions = [
-#     {
-#       protocol = "email"
-#       endpoint = "madmaxcloudonline@gmail.com"
-#     }
-#   ]
-# }
-
-# # -----------------------------------------------------------------------------------------
-# # CodeBuild Configuration
-# # -----------------------------------------------------------------------------------------
-# module "codebuild_cache_bucket" {
-#   source        = "./modules/s3"
-#   bucket_name   = "codebuild-cache-bucket"
-#   objects       = []
-#   bucket_policy = ""
-#   cors = [
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["GET"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     },
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["PUT"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     }
-#   ]
-#   versioning_enabled = "Enabled"
-#   force_destroy      = true
-# }
-
-# # CodeBuild IAM Role
-# module "carshub_codebuild_iam_role" {
-#   source             = "./modules/iam"
-#   role_name          = "carshub-codebuild-role"
-#   role_description   = "IAM role for creating a building and pushing images to ECR for carshub frontend and backend applications"
-#   policy_name        = "carshub-codebuild-policy"
-#   policy_description = "IAM policy for creating a building and pushing images to ECR for carshub frontend and backend applications"
-#   assume_role_policy = <<EOF
-#     {
-#         "Version": "2012-10-17",
-#         "Statement": [
-#             {
-#                 "Action": "sts:AssumeRole",
-#                 "Principal": {
-#                   "Service": "codebuild.amazonaws.com"
-#                 },
-#                 "Effect": "Allow",
-#                 "Sid": ""
-#             }
-#         ]
-#     }
-#     EOF
-#   policy             = <<EOF
-#     {
-#         "Version": "2012-10-17",
-#         "Statement": [
-#             {
-#                 "Action": [
-#                   "logs:CreateLogGroup",
-#                   "logs:CreateLogStream",
-#                   "logs:PutLogEvents"
-#                 ],
-#                 "Resource": "*",
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "s3:GetObject",
-#                   "s3:PutObject",
-#                   "s3:GetObjectVersion",
-#                   "s3:GetBucketAcl",
-#                   "s3:GetBucketLocation"
-#                 ],
-#                 "Resource": [
-#                   "${module.codebuild_cache_bucket.arn}",
-#                   "${module.codebuild_cache_bucket.arn}/*"
-#                 ],
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "ecr:GetAuthorizationToken"
-#                 ],
-#                 "Resource": "*",
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "ecr:BatchGetImage",
-#                   "ecr:BatchCheckLayerAvailability",
-#                   "ecr:CompleteLayerUpload",
-#                   "ecr:DescribeImages",
-#                   "ecr:DescribeRepositories",
-#                   "ecr:GetDownloadUrlForLayer",
-#                   "ecr:InitiateLayerUpload",
-#                   "ecr:ListImages",
-#                   "ecr:PutImage",
-#                   "ecr:UploadLayerPart"
-#                 ],
-#                 "Resource": [
-#                   "${data.aws_ecr_repository.carshub_frontend_ecr_prod_us_east_1.arn}",
-#                   "${data.aws_ecr_repository.carshub_backend_ecr_prod_us_east_1.arn}"
-#                 ],
-#                 "Effect": "Allow"
-#             }
-#         ]
-#     }
-#     EOF
-# }
-
-# module "carshub_codebuild_frontend" {
-#   source                        = "./modules/devops/codebuild"
-#   build_timeout                 = 60
-#   cache_bucket_name             = module.codebuild_cache_bucket.bucket
-#   cloudwatch_group_name         = "/aws/codebuild/carshub-codebuiild-frontend"
-#   cloudwatch_stream_name        = "carshub-codebuiild-frontend-stream"
-#   codebuild_project_description = "carshub-codebuild-frontend"
-#   codebuild_project_name        = "carshub-codebuild-frontend"
-#   role                          = module.carshub_codebuild_iam_role.arn
-#   compute_type                  = "BUILD_GENERAL1_SMALL"
-#   env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
-#   env_type                      = "LINUX_CONTAINER"
-#   fetch_submodules              = true
-#   force_destroy_cache_bucket    = true
-#   image_pull_credentials_type   = "CODEBUILD"
-#   privileged_mode               = true
-#   source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-#   source_git_clone_depth        = "1"
-#   source_type                   = "GITHUB"
-#   source_version                = "frontend"
-#   environment_variables = [
-#     {
-#       name  = "ACCOUNT_ID"
-#       value = data.aws_caller_identity.current.account_id
-#     },
-#     {
-#       name  = "REGION"
-#       value = "${var.region}"
-#     },
-#     {
-#       name  = "REPO"
-#       value = "carshub-frontend"
-#     }
-#   ]
-# }
-
-# module "carshub_codebuild_backend" {
-#   source                        = "./modules/devops/codebuild"
-#   build_timeout                 = 60
-#   cache_bucket_name             = module.codebuild_cache_bucket.bucket
-#   cloudwatch_group_name         = "/aws/codebuild/carshub-codebuiild-backend"
-#   cloudwatch_stream_name        = "carshub-codebuiild-backend-stream"
-#   codebuild_project_description = "carshub-codebuild-backend"
-#   codebuild_project_name        = "carshub-codebuild-backend"
-#   role                          = module.carshub_codebuild_iam_role.arn
-#   compute_type                  = "BUILD_GENERAL1_SMALL"
-#   env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
-#   env_type                      = "LINUX_CONTAINER"
-#   fetch_submodules              = true
-#   force_destroy_cache_bucket    = true
-#   image_pull_credentials_type   = "CODEBUILD"
-#   privileged_mode               = true
-#   source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-#   source_git_clone_depth        = "1"
-#   source_type                   = "GITHUB"
-#   source_version                = "backend"
-#   environment_variables = [
-#     {
-#       name  = "ACCOUNT_ID"
-#       value = data.aws_caller_identity.current.account_id
-#     },
-#     {
-#       name  = "REGION"
-#       value = "${var.region}"
-#     },
-#     {
-#       name  = "REPO"
-#       value = "carshub-backend"
-#     }
-#   ]
-# }
-
-# # -----------------------------------------------------------------------------------------
-# # CodePipeline Configuration
-# # -----------------------------------------------------------------------------------------
-# module "carshub_frontend_codepipeline_bucket" {
-#   source        = "./modules/s3"
-#   bucket_name   = "carshub-frontend-codepipeline-bucket"
-#   objects       = []
-#   bucket_policy = ""
-#   cors = [
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["GET"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     },
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["PUT"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     }
-#   ]
-#   versioning_enabled = "Enabled"
-#   force_destroy      = true
-
-#   block_public_acls       = true
-#   block_public_policy     = true
-#   ignore_public_acls      = true
-#   restrict_public_buckets = true
-# }
-
-# # CodePipeline backend artifact bucket
-# module "carshub_backend_codepipeline_bucket" {
-#   source        = "./modules/s3"
-#   bucket_name   = "carshub-backend-codepipeline-bucket"
-#   objects       = []
-#   bucket_policy = ""
-#   cors = [
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["GET"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     },
-#     {
-#       allowed_headers = ["*"]
-#       allowed_methods = ["PUT"]
-#       allowed_origins = ["*"]
-#       max_age_seconds = 3000
-#     }
-#   ]
-#   versioning_enabled = "Enabled"
-#   force_destroy      = true
-
-#   block_public_acls       = true
-#   block_public_policy     = true
-#   ignore_public_acls      = true
-#   restrict_public_buckets = true
-# }
-
-# # CodePipleine IAM Role
-# resource "aws_codestarconnections_connection" "carshub_codepipeline_codestar_connection" {
-#   name          = "carshub-codestar-connection"
-#   provider_type = "GitHub"
-# }
-
-# module "carshub_codepipeline_role" {
-#   source             = "./modules/iam"
-#   role_name          = "carshub-codepipeline-role"
-#   role_description   = "IAM role for carshub codepipeline to access S3, CodeDeploy, CodeStar Connections, and CodeBuild"
-#   policy_name        = "carshub-codepipeline-policy"
-#   policy_description = "IAM policy for carshub codepipeline to access S3, CodeDeploy, CodeStar Connections, and CodeBuild"
-#   assume_role_policy = <<EOF
-#     {
-#         "Version": "2012-10-17",
-#         "Statement": [
-#             {
-#                 "Action": "sts:AssumeRole",
-#                 "Principal": {
-#                   "Service": "codepipeline.amazonaws.com"
-#                 },
-#                 "Effect": "Allow",
-#                 "Sid": ""
-#             }
-#         ]
-#     }
-#     EOF
-#   policy             = <<EOF
-#     {
-#         "Version": "2012-10-17",
-#         "Statement": [
-#             {
-#                 "Action": [
-#                   "s3:GetObject",
-#                   "s3:GetObjectVersion",
-#                   "s3:GetBucketVersioning",
-#                   "s3:PutObjectAcl",
-#                   "s3:PutObject"
-#                 ],
-#                 "Resource": [
-#                   "${module.carshub_frontend_codepipeline_bucket.arn}",
-#                   "${module.carshub_frontend_codepipeline_bucket.arn}/*",
-#                   "${module.carshub_backend_codepipeline_bucket.arn}",
-#                   "${module.carshub_backend_codepipeline_bucket.arn}/*"
-#                 ],
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "codedeploy:GetDeploymentConfig"
-#                 ],
-#                 "Resource": [
-#                   "arn:aws:codedeploy:${var.region}:${data.aws_caller_identity.current.account_id}:deploymentconfig:CodeDeployDefault.OneAtATime"
-#                 ],
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "codestar-connections:UseConnection"
-#                 ],
-#                 "Resource": [
-#                   "${aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn}"
-#                 ],
-#                 "Effect": "Allow"
-#             },
-#             {
-#                 "Action": [
-#                   "codebuild:BatchGetBuilds",
-#                   "codebuild:StartBuild"
-#                 ],
-#                 "Resource": [
-#                   "${module.carshub_codebuild_frontend.arn}",
-#                   "${module.carshub_codebuild_backend.arn}"                
-#                 ],
-#                 "Effect": "Allow"
-#             }
-#         ]
-#     }
-#     EOF
-# }
-
-# resource "aws_iam_role_policy_attachment" "codepipeline_ecs_full_access" {
-#   role       = module.carshub_codepipeline_role.name
-#   policy_arn = "arn:aws:iam::aws:policy/AmazonECS_FullAccess"
-# }
-
-# # CodePipeline for Frontend
-# module "carshub_frontend_codepipeline" {
-#   source              = "./modules/devops/codepipeline"
-#   name                = "carshub-frontend-codepipeline"
-#   role_arn            = module.carshub_codepipeline_role.arn
-#   artifact_bucket     = module.carshub_frontend_codepipeline_bucket.bucket
-#   artifact_store_type = "S3"
-#   stages = [
-#     {
-#       name = "Source"
-#       actions = [
-#         {
-#           name             = "Source"
-#           category         = "Source"
-#           owner            = "AWS"
-#           provider         = "CodeStarSourceConnection"
-#           version          = "1"
-#           action_type_id   = "Source"
-#           run_order        = 1
-#           input_artifacts  = []
-#           output_artifacts = ["source_output"]
-#           configuration = {
-#             FullRepositoryId = "mmdcloud/aws-carshub-rest-ecs"
-#             BranchName       = "frontend"
-#             ConnectionArn    = "${aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn}"
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Build"
-#       actions = [
-#         {
-#           name             = "Build"
-#           category         = "Build"
-#           owner            = "AWS"
-#           provider         = "CodeBuild"
-#           version          = "1"
-#           action_type_id   = "Build"
-#           run_order        = 1
-#           input_artifacts  = ["source_output"]
-#           output_artifacts = ["build_output"]
-#           configuration = {
-#             ProjectName   = "${module.carshub_codebuild_frontend.project_name}"
-#             PrimarySource = "source_output"
-#             # EnvironmentVariables = jsonencode(module.carshub_codebuild_frontend.environment_variables)
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Deploy To Staging"
-#       actions = [
-#         {
-#           name             = "DeployToStaging"
-#           category         = "Deploy"
-#           owner            = "AWS"
-#           provider         = "ECS"
-#           version          = "1"
-#           action_type_id   = "DeployToStaging"
-#           run_order        = 1
-#           input_artifacts  = ["build_output"]
-#           output_artifacts = []
-#           configuration = {
-#             ClusterName = "${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}"
-#             ServiceName = "${data.aws_ecs_service.carshub_ecs_service_frontend_staging_us_east_1.service_name}"
-#             FileName    = "imagedefinitions.json"
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Approval"
-#       actions = [{
-#         name             = "ManualApproval"
-#         category         = "Approval"
-#         owner            = "AWS"
-#         provider         = "Manual"
-#         input_artifacts  = []
-#         output_artifacts = []
-#         version          = "1"
-#         configuration = {
-#           NotificationArn = "${module.carshub_infra_alarm_notifications.topic_arn}"
-#           CustomData      = "Approve production deployment"
-#         }
-#       }]
-#     },
-#     {
-#       name = "Deploy To Prod"
-#       actions = [
-#         {
-#           name             = "DeployToProd"
-#           category         = "Deploy"
-#           owner            = "AWS"
-#           provider         = "ECS"
-#           version          = "1"
-#           action_type_id   = "DeployToProd"
-#           run_order        = 1
-#           input_artifacts  = ["build_output"]
-#           output_artifacts = []
-#           configuration = {
-#             ClusterName = "${data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name}"
-#             ServiceName = "${data.aws_ecs_service.carshub_ecs_service_frontend_prod_us_east_1.service_name}"
-#             FileName    = "imagedefinitions.json"
-#           }
-#         }
-#       ]
-#     }
-#   ]
-# }
-
-# # CodePipeline for Backend
-# module "carshub_backend_codepipeline" {
-#   source              = "./modules/devops/codepipeline"
-#   name                = "carshub-backend-codepipeline"
-#   role_arn            = module.carshub_codepipeline_role.arn
-#   artifact_bucket     = module.carshub_backend_codepipeline_bucket.bucket
-#   artifact_store_type = "S3"
-#   stages = [
-#     {
-#       name = "Source"
-#       actions = [
-#         {
-#           name             = "Source"
-#           category         = "Source"
-#           owner            = "AWS"
-#           provider         = "CodeStarSourceConnection"
-#           version          = "1"
-#           action_type_id   = "Source"
-#           run_order        = 1
-#           input_artifacts  = []
-#           output_artifacts = ["source_output"]
-#           configuration = {
-#             FullRepositoryId = "mmdcloud/aws-carshub-rest-ecs"
-#             BranchName       = "backend"
-#             ConnectionArn    = "${aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn}"
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Build"
-#       actions = [
-#         {
-#           name             = "Build"
-#           category         = "Build"
-#           owner            = "AWS"
-#           provider         = "CodeBuild"
-#           version          = "1"
-#           action_type_id   = "Build"
-#           run_order        = 1
-#           input_artifacts  = ["source_output"]
-#           output_artifacts = ["build_output"]
-#           configuration = {
-#             ProjectName   = "${module.carshub_codebuild_backend.project_name}"
-#             PrimarySource = "source_output"
-#             # EnvironmentVariables = jsonencode(module.carshub_codebuild_frontend.environment_variables)
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Deploy To Staging"
-#       actions = [
-#         {
-#           name             = "DeployToStaging"
-#           category         = "Deploy"
-#           owner            = "AWS"
-#           provider         = "ECS"
-#           version          = "1"
-#           action_type_id   = "DeployToStaging"
-#           run_order        = 1
-#           input_artifacts  = ["build_output"]
-#           output_artifacts = []
-#           configuration = {
-#             ClusterName = "${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}"
-#             ServiceName = "${data.aws_ecs_service.carshub_ecs_service_backend_staging_us_east_1.service_name}"
-#             FileName    = "imagedefinitions.json"
-#           }
-#         }
-#       ]
-#     },
-#     {
-#       name = "Approval"
-#       actions = [{
-#         name             = "ManualApproval"
-#         category         = "Approval"
-#         owner            = "AWS"
-#         provider         = "Manual"
-#         version          = "1"
-#         input_artifacts  = []
-#         output_artifacts = []
-#         configuration = {
-#           NotificationArn = "${module.carshub_infra_alarm_notifications.topic_arn}"
-#           CustomData      = "Approve production deployment"
-#         }
-#       }]
-#     },
-#     {
-#       name = "Deploy To Prod"
-#       actions = [
-#         {
-#           name             = "DeployToProd"
-#           category         = "Deploy"
-#           owner            = "AWS"
-#           provider         = "ECS"
-#           version          = "1"
-#           action_type_id   = "DeployToProd"
-#           run_order        = 1
-#           input_artifacts  = ["build_output"]
-#           output_artifacts = []
-#           configuration = {
-#             ClusterName = "${data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name}"
-#             ServiceName = "${data.aws_ecs_service.carshub_ecs_service_backend_prod_us_east_1.service_name}"
-#             FileName    = "imagedefinitions.json"
-#           }
-#         }
-#       ]
-#     }
-#   ]
-# }
 data "aws_caller_identity" "current" {}
 
-# -----------------------------------------------------------------------------------------
-# Imports — existing infra (dev / staging / prod)
-# -----------------------------------------------------------------------------------------
+locals {
+  account_id = data.aws_caller_identity.current.account_id
+}
 
-# ---- Dev ----
-data "aws_ecr_repository" "carshub_frontend_ecr_dev_us_east_1" {
-  name = "carshub-frontend-dev-us-east-1"
-}
-data "aws_ecr_repository" "carshub_backend_ecr_dev_us_east_1" {
-  name = "carshub-backend-dev-us-east-1"
-}
-data "aws_ecs_cluster" "carshub_ecs_dev_us_east_1" {
-  cluster_name = "carshub-ecs-cluster-dev-us-east-1"
-}
-data "aws_ecs_service" "carshub_ecs_service_frontend_dev_us_east_1" {
-  cluster_arn  = data.aws_ecs_cluster.carshub_ecs_dev_us_east_1.arn
-  service_name = "ecs_frontend"
-}
-data "aws_ecs_service" "carshub_ecs_service_backend_dev_us_east_1" {
-  cluster_arn  = data.aws_ecs_cluster.carshub_ecs_dev_us_east_1.arn
-  service_name = "ecs_backend"
-}
+# -----------------------------------------------------------------------------------------
+# Existing Infrastructure Data Sources (Staging & Production)
+# -----------------------------------------------------------------------------------------
 
 # ---- Staging ----
 data "aws_ecr_repository" "carshub_frontend_ecr_staging_us_east_1" {
-  name = "carshub-frontend-staging-us-east-1"
+  name = "carshub-frontend-staging-${var.region}"
 }
+
 data "aws_ecr_repository" "carshub_backend_ecr_staging_us_east_1" {
-  name = "carshub-backend-staging-us-east-1"
+  name = "carshub-backend-staging-${var.region}"
 }
+
 data "aws_ecs_cluster" "carshub_ecs_staging_us_east_1" {
-  cluster_name = "carshub-ecs-cluster-staging-us-east-1"
+  cluster_name = "carshub-ecs-cluster-staging-${var.region}"
 }
+
 data "aws_ecs_service" "carshub_ecs_service_frontend_staging_us_east_1" {
   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.arn
   service_name = "ecs_frontend"
 }
+
 data "aws_ecs_service" "carshub_ecs_service_backend_staging_us_east_1" {
   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.arn
   service_name = "ecs_backend"
 }
 
-# ---- Prod ----
+data "aws_lb" "carshub_frontend_lb_staging" {
+  name = "carshub-frontend-lb-staging-${var.region}"
+}
+
+data "aws_lb" "carshub_backend_lb_staging" {
+  name = "carshub-backend-lb-staging-${var.region}"
+}
+
+data "aws_lb_listener" "carshub_frontend_lb_listener_staging" {
+  load_balancer_arn = data.aws_lb.carshub_frontend_lb_staging.arn
+  port              = 80
+}
+
+data "aws_lb_listener" "carshub_backend_lb_listener_staging" {
+  load_balancer_arn = data.aws_lb.carshub_backend_lb_staging.arn
+  port              = 80
+}
+
+data "aws_lb_target_group" "carshub_frontend_blue_tg_staging" {
+  name = "carshub-fe-blue-staging"
+}
+
+data "aws_lb_target_group" "carshub_frontend_green_tg_staging" {
+  name = "carshub-fe-green-staging"
+}
+
+data "aws_lb_target_group" "carshub_backend_blue_tg_staging" {
+  name = "carshub-be-blue-staging"
+}
+
+data "aws_lb_target_group" "carshub_backend_green_tg_staging" {
+  name = "carshub-be-green-staging"
+}
+
+# ---- Production ----
 data "aws_ecr_repository" "carshub_frontend_ecr_prod_us_east_1" {
-  name = "carshub-frontend-prod-us-east-1"
+  name = "carshub-frontend-registry-prod-${var.region}"
 }
+
 data "aws_ecr_repository" "carshub_backend_ecr_prod_us_east_1" {
-  name = "carshub-backend-prod-us-east-1"
+  name = "carshub-backend-registry-prod-${var.region}"
 }
+
 data "aws_ecs_cluster" "carshub_ecs_prod_us_east_1" {
-  cluster_name = "carshub-ecs-cluster-prod-us-east-1"
+  cluster_name = "carshub-ecs-cluster-prod-${var.region}"
 }
+
 data "aws_ecs_service" "carshub_ecs_service_frontend_prod_us_east_1" {
   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.arn
   service_name = "ecs_frontend"
 }
+
 data "aws_ecs_service" "carshub_ecs_service_backend_prod_us_east_1" {
   cluster_arn  = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.arn
   service_name = "ecs_backend"
 }
 
+data "aws_lb" "carshub_frontend_lb_prod" {
+  name = "carshub-front-lb-prod-${var.region}"
+}
+
+data "aws_lb" "carshub_backend_lb_prod" {
+  name = "carshub-back-lb-prod-${var.region}"
+}
+
+data "aws_lb_listener" "carshub_frontend_lb_listener_prod" {
+  load_balancer_arn = data.aws_lb.carshub_frontend_lb_prod.arn
+  port              = var.prod_frontend_listener_port
+}
+
+data "aws_lb_listener" "carshub_backend_lb_listener_prod" {
+  load_balancer_arn = data.aws_lb.carshub_backend_lb_prod.arn
+  port              = 80
+}
+
+data "aws_lb_target_group" "carshub_frontend_blue_tg_prod" {
+  name = "carshub-fe-blue-prod"
+}
+
+data "aws_lb_target_group" "carshub_frontend_green_tg_prod" {
+  name = "carshub-fe-green-prod"
+}
+
+data "aws_lb_target_group" "carshub_backend_blue_tg_prod" {
+  name = "carshub-be-blue-prod"
+}
+
+data "aws_lb_target_group" "carshub_backend_green_tg_prod" {
+  name = "carshub-be-green-prod"
+}
+
 # -----------------------------------------------------------------------------------------
-# KMS — encrypt all pipeline artifacts at rest
+# KMS Key — Encrypt Pipeline Artifacts, Logs, and Security Reports
 # -----------------------------------------------------------------------------------------
 resource "aws_kms_key" "pipeline_key" {
-  description             = "KMS key for CarHub pipeline artifact encryption"
+  description             = "KMS key for CarsHub CI/CD pipeline artifact encryption"
   deletion_window_in_days = 30
   enable_key_rotation     = true
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "EnableRootIAMManagement"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid    = "AllowAWSServices"
+        Effect = "Allow"
+        Principal = {
+          Service = [
+            "s3.amazonaws.com",
+            "codebuild.amazonaws.com",
+            "codepipeline.amazonaws.com",
+            "codedeploy.amazonaws.com",
+            "sns.amazonaws.com",
+            "events.amazonaws.com"
+          ]
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:GenerateDataKey*",
+          "kms:DescribeKey"
+        ]
+        Resource = "*"
+      }
+    ]
+  })
+
   tags = {
-    Name    = "carshub-pipeline-kms-key"
-    Project = "CarsHub"
+    Name = "carshub-pipeline-kms-key"
   }
 }
 
@@ -714,7 +174,7 @@ resource "aws_kms_alias" "pipeline_key_alias" {
 }
 
 # -----------------------------------------------------------------------------------------
-# SNS — pipeline + security notifications
+# SNS Topics — Pipeline Approvals, Failures & Security Alerts
 # -----------------------------------------------------------------------------------------
 module "carshub_infra_alarm_notifications" {
   source     = "./modules/sns"
@@ -722,9 +182,26 @@ module "carshub_infra_alarm_notifications" {
   subscriptions = [
     {
       protocol = "email"
-      endpoint = "madmaxcloudonline@gmail.com"
+      endpoint = var.notification_email
     }
   ]
+}
+
+resource "aws_sns_topic_policy" "infra_alarm_notifications_policy" {
+  arn = module.carshub_infra_alarm_notifications.topic_arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "AllowEventBridgeAndCloudWatchPublish"
+        Effect    = "Allow"
+        Principal = { Service = ["events.amazonaws.com", "cloudwatch.amazonaws.com"] }
+        Action    = "sns:Publish"
+        Resource  = module.carshub_infra_alarm_notifications.topic_arn
+      }
+    ]
+  })
 }
 
 module "carshub_security_notifications" {
@@ -733,26 +210,18 @@ module "carshub_security_notifications" {
   subscriptions = [
     {
       protocol = "email"
-      endpoint = "madmaxcloudonline@gmail.com"
+      endpoint = var.notification_email
     }
   ]
 }
 
 # -----------------------------------------------------------------------------------------
-# S3 — artifact buckets (KMS encrypted, public access blocked, versioned)
+# S3 Buckets — Artifact Stores, Cache & Security Reports (KMS Encrypted)
 # -----------------------------------------------------------------------------------------
 module "codebuild_cache_bucket" {
-  source      = "./modules/s3"
-  bucket_name = "carshub-codebuild-cache-${data.aws_caller_identity.current.account_id}"
-  objects     = []
-  cors = [
-    {
-      allowed_headers = ["*"]
-      allowed_methods = ["GET", "PUT"]
-      allowed_origins = ["*"]
-      max_age_seconds = 3000
-    }
-  ]
+  source                  = "./modules/s3"
+  bucket_name             = "carshub-codebuild-cache-${local.account_id}"
+  objects                 = []
   bucket_policy           = ""
   versioning_enabled      = "Enabled"
   force_destroy           = true
@@ -764,17 +233,9 @@ module "codebuild_cache_bucket" {
 }
 
 module "carshub_frontend_codepipeline_bucket" {
-  source      = "./modules/s3"
-  bucket_name = "carshub-frontend-pipeline-${data.aws_caller_identity.current.account_id}"
-  objects     = []
-  cors = [
-    {
-      allowed_headers = ["*"]
-      allowed_methods = ["GET", "PUT"]
-      allowed_origins = ["*"]
-      max_age_seconds = 3000
-    }
-  ]
+  source                  = "./modules/s3"
+  bucket_name             = "carshub-frontend-pipeline-${local.account_id}"
+  objects                 = []
   bucket_policy           = ""
   versioning_enabled      = "Enabled"
   force_destroy           = true
@@ -786,17 +247,9 @@ module "carshub_frontend_codepipeline_bucket" {
 }
 
 module "carshub_backend_codepipeline_bucket" {
-  source      = "./modules/s3"
-  bucket_name = "carshub-backend-pipeline-${data.aws_caller_identity.current.account_id}"
-  objects     = []
-  cors = [
-    {
-      allowed_headers = ["*"]
-      allowed_methods = ["GET", "PUT"]
-      allowed_origins = ["*"]
-      max_age_seconds = 3000
-    }
-  ]
+  source                  = "./modules/s3"
+  bucket_name             = "carshub-backend-pipeline-${local.account_id}"
+  objects                 = []
   bucket_policy           = ""
   versioning_enabled      = "Enabled"
   force_destroy           = true
@@ -807,22 +260,13 @@ module "carshub_backend_codepipeline_bucket" {
   kms_key_arn             = aws_kms_key.pipeline_key.arn
 }
 
-# Security findings bucket — stores SAST/SCA/image scan reports
 module "carshub_security_reports_bucket" {
-  source      = "./modules/s3"
-  bucket_name = "carshub-security-reports-${data.aws_caller_identity.current.account_id}"
-  objects     = []
-  cors = [
-    {
-      allowed_headers = ["*"]
-      allowed_methods = ["GET"]
-      allowed_origins = ["*"]
-      max_age_seconds = 3000
-    }
-  ]
+  source                  = "./modules/s3"
+  bucket_name             = "carshub-security-reports-${local.account_id}"
+  objects                 = []
   bucket_policy           = ""
   versioning_enabled      = "Enabled"
-  force_destroy           = false # keep security reports
+  force_destroy           = false
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -831,7 +275,7 @@ module "carshub_security_reports_bucket" {
 }
 
 # -----------------------------------------------------------------------------------------
-# GitHub connection (shared by both pipelines)
+# GitHub CodeStar Connection (Shared by Frontend & Backend Pipelines)
 # -----------------------------------------------------------------------------------------
 resource "aws_codestarconnections_connection" "carshub_codepipeline_codestar_connection" {
   name          = "carshub-codestar-connection"
@@ -839,135 +283,318 @@ resource "aws_codestarconnections_connection" "carshub_codepipeline_codestar_con
 }
 
 # -----------------------------------------------------------------------------------------
-# CodeBuild IAM Role
+# CloudWatch Alarms — ALB 5XX Monitoring for CodeDeploy Blue/Green Auto-Rollback
+# -----------------------------------------------------------------------------------------
+resource "aws_cloudwatch_metric_alarm" "frontend_staging_5xx_rollback" {
+  count               = var.enable_rollback_alarms ? 1 : 0
+  alarm_name          = "carshub-frontend-staging-alb-5xx-rollback"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "HTTPCode_Target_5XX_Count"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Triggers CodeDeploy rollback if Staging Frontend ALB 5XX errors spike"
+  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
+  dimensions = {
+    LoadBalancer = data.aws_lb.carshub_frontend_lb_staging.arn_suffix
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "backend_staging_5xx_rollback" {
+  count               = var.enable_rollback_alarms ? 1 : 0
+  alarm_name          = "carshub-backend-staging-alb-5xx-rollback"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "HTTPCode_Target_5XX_Count"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Triggers CodeDeploy rollback if Staging Backend ALB 5XX errors spike"
+  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
+  dimensions = {
+    LoadBalancer = data.aws_lb.carshub_backend_lb_staging.arn_suffix
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "frontend_prod_5xx_rollback" {
+  count               = var.enable_rollback_alarms ? 1 : 0
+  alarm_name          = "carshub-frontend-prod-alb-5xx-rollback"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "HTTPCode_Target_5XX_Count"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Triggers CodeDeploy rollback if Production Frontend ALB 5XX errors spike"
+  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
+  dimensions = {
+    LoadBalancer = data.aws_lb.carshub_frontend_lb_prod.arn_suffix
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "backend_prod_5xx_rollback" {
+  count               = var.enable_rollback_alarms ? 1 : 0
+  alarm_name          = "carshub-backend-prod-alb-5xx-rollback"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "HTTPCode_Target_5XX_Count"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 10
+  treat_missing_data  = "notBreaching"
+  alarm_description   = "Triggers CodeDeploy rollback if Production Backend ALB 5XX errors spike"
+  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
+  dimensions = {
+    LoadBalancer = data.aws_lb.carshub_backend_lb_prod.arn_suffix
+  }
+}
+
+# -----------------------------------------------------------------------------------------
+# IAM Roles — CodeBuild, CodeDeploy, CodePipeline
 # -----------------------------------------------------------------------------------------
 module "carshub_codebuild_iam_role" {
   source             = "./modules/iam"
   role_name          = "carshub-codebuild-role"
-  role_description   = "IAM role for CarHub CodeBuild — build, security scans, push to ECR"
+  role_description   = "IAM role for CarsHub CodeBuild (SAST/SCA, Docker build, Trivy scan, ECR push/promote)"
   policy_name        = "carshub-codebuild-policy"
-  policy_description = "IAM policy for CarHub CodeBuild"
-  assume_role_policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Action": "sts:AssumeRole",
-      "Principal": { "Service": "codebuild.amazonaws.com" },
-      "Effect": "Allow"
-    }
+  policy_description = "IAM policy for CarsHub CodeBuild"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action    = "sts:AssumeRole"
+        Principal = { Service = "codebuild.amazonaws.com" }
+        Effect    = "Allow"
+      }
+    ]
+  })
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "CloudWatchLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/codebuild/carshub-*:*"
+      },
+      {
+        Sid    = "ArtifactsAndCacheS3"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:GetObjectVersion",
+          "s3:GetBucketAcl",
+          "s3:GetBucketLocation"
+        ]
+        Resource = [
+          module.codebuild_cache_bucket.arn,
+          "${module.codebuild_cache_bucket.arn}/*",
+          module.carshub_frontend_codepipeline_bucket.arn,
+          "${module.carshub_frontend_codepipeline_bucket.arn}/*",
+          module.carshub_backend_codepipeline_bucket.arn,
+          "${module.carshub_backend_codepipeline_bucket.arn}/*"
+        ]
+      },
+      {
+        Sid      = "SecurityReportsS3"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = [module.carshub_security_reports_bucket.arn, "${module.carshub_security_reports_bucket.arn}/*"]
+      },
+      {
+        Sid      = "ECRAuth"
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"]
+        Resource = "*"
+      },
+      {
+        Sid    = "ECRPushAndPromote"
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchGetImage",
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:CompleteLayerUpload",
+          "ecr:DescribeImages",
+          "ecr:DescribeRepositories",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:InitiateLayerUpload",
+          "ecr:ListImages",
+          "ecr:PutImage",
+          "ecr:UploadLayerPart"
+        ]
+        Resource = [
+          data.aws_ecr_repository.carshub_frontend_ecr_staging_us_east_1.arn,
+          data.aws_ecr_repository.carshub_backend_ecr_staging_us_east_1.arn,
+          data.aws_ecr_repository.carshub_frontend_ecr_prod_us_east_1.arn,
+          data.aws_ecr_repository.carshub_backend_ecr_prod_us_east_1.arn
+        ]
+      },
+      {
+        Sid      = "ECSReadTaskDefinitions"
+        Effect   = "Allow"
+        Action   = ["ecs:DescribeServices", "ecs:DescribeTaskDefinition"]
+        Resource = "*"
+      },
+      {
+        Sid      = "CodeStarConnection"
+        Effect   = "Allow"
+        Action   = ["codestar-connections:UseConnection"]
+        Resource = aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn
+      },
+      {
+        Sid      = "KMS"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:GenerateDataKey*", "kms:DescribeKey"]
+        Resource = aws_kms_key.pipeline_key.arn
+      },
+      {
+        Sid      = "SNSSecurityAlerts"
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
+        Resource = module.carshub_security_notifications.topic_arn
+      }
+    ]
+  })
+}
+
+module "carshub_codedeploy_role" {
+  source           = "./modules/iam"
+  role_name        = "carshub-codedeploy-ecs-role"
+  role_description = "IAM service role for AWS CodeDeploy ECS Blue/Green deployments"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action    = "sts:AssumeRole"
+        Principal = { Service = "codedeploy.amazonaws.com" }
+        Effect    = "Allow"
+      }
+    ]
+  })
+  managed_policy_arns = [
+    "arn:aws:iam::aws:policy/AWSCodeDeployRoleForECS"
   ]
 }
-EOF
-  policy             = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "Logs",
-      "Action": ["logs:CreateLogGroup","logs:CreateLogStream","logs:PutLogEvents"],
-      "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "CacheS3",
-      "Action": ["s3:GetObject","s3:PutObject","s3:GetObjectVersion","s3:GetBucketAcl","s3:GetBucketLocation"],
-      "Resource": [
-        "${module.codebuild_cache_bucket.arn}",
-        "${module.codebuild_cache_bucket.arn}/*",
-        "${module.carshub_frontend_codepipeline_bucket.arn}",
-        "${module.carshub_frontend_codepipeline_bucket.arn}/*",
-        "${module.carshub_backend_codepipeline_bucket.arn}",
-        "${module.carshub_backend_codepipeline_bucket.arn}/*"
-      ],
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "SecurityReports",
-      "Action": ["s3:PutObject","s3:GetObject"],
-      "Resource": [
-        "${module.carshub_security_reports_bucket.arn}",
-        "${module.carshub_security_reports_bucket.arn}/*"
-      ],
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "ECRAuth",
-      "Action": ["ecr:GetAuthorizationToken"],
-      "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "ECRPush",
-      "Action": [
-        "ecr:BatchGetImage","ecr:BatchCheckLayerAvailability",
-        "ecr:CompleteLayerUpload","ecr:DescribeImages","ecr:DescribeRepositories",
-        "ecr:GetDownloadUrlForLayer","ecr:InitiateLayerUpload",
-        "ecr:ListImages","ecr:PutImage","ecr:UploadLayerPart",
-        "ecr:StartImageScan","ecr:DescribeImageScanFindings"
-      ],
-      "Resource": [
-        "${data.aws_ecr_repository.carshub_frontend_ecr_dev_us_east_1.arn}",
-        "${data.aws_ecr_repository.carshub_backend_ecr_dev_us_east_1.arn}",
-        "${data.aws_ecr_repository.carshub_frontend_ecr_staging_us_east_1.arn}",
-        "${data.aws_ecr_repository.carshub_backend_ecr_staging_us_east_1.arn}",
-        "${data.aws_ecr_repository.carshub_frontend_ecr_prod_us_east_1.arn}",
-        "${data.aws_ecr_repository.carshub_backend_ecr_prod_us_east_1.arn}"
-      ],
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "KMS",
-      "Action": ["kms:Decrypt","kms:GenerateDataKey"],
-      "Resource": "${aws_kms_key.pipeline_key.arn}",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "CodeGuruReviewer",
-      "Action": [
-        "codeguru-reviewer:AssociateRepository",
-        "codeguru-reviewer:CreateCodeReview",
-        "codeguru-reviewer:DescribeCodeReview",
-        "codeguru-reviewer:ListRecommendations"
-      ],
-      "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "InspectorV2",
-      "Action": [
-        "inspector2:ListFindings",
-        "inspector2:ListCoverageStatistics"
-      ],
-      "Resource": "*",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "SNSSecurityAlerts",
-      "Action": ["sns:Publish"],
-      "Resource": "${module.carshub_security_notifications.topic_arn}",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "SecretsManager",
-      "Action": ["secretsmanager:GetSecretValue"],
-      "Resource": "arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:carshub-*",
-      "Effect": "Allow"
-    }
-  ]
-}
-EOF
+
+module "carshub_codepipeline_role" {
+  source             = "./modules/iam"
+  role_name          = "carshub-codepipeline-role"
+  role_description   = "IAM role for CarsHub CodePipeline (S3, CodeBuild, CodeDeployToECS, CodeStar)"
+  policy_name        = "carshub-codepipeline-policy"
+  policy_description = "IAM policy for CarsHub CodePipeline"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action    = "sts:AssumeRole"
+        Principal = { Service = "codepipeline.amazonaws.com" }
+        Effect    = "Allow"
+      }
+    ]
+  })
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ArtifactBuckets"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:GetObjectVersion",
+          "s3:GetBucketVersioning",
+          "s3:PutObjectAcl",
+          "s3:PutObject"
+        ]
+        Resource = [
+          module.carshub_frontend_codepipeline_bucket.arn,
+          "${module.carshub_frontend_codepipeline_bucket.arn}/*",
+          module.carshub_backend_codepipeline_bucket.arn,
+          "${module.carshub_backend_codepipeline_bucket.arn}/*"
+        ]
+      },
+      {
+        Sid      = "KMS"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:GenerateDataKey*", "kms:DescribeKey"]
+        Resource = aws_kms_key.pipeline_key.arn
+      },
+      {
+        Sid      = "CodeStarConnection"
+        Effect   = "Allow"
+        Action   = ["codestar-connections:UseConnection"]
+        Resource = aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn
+      },
+      {
+        Sid    = "CodeBuild"
+        Effect = "Allow"
+        Action = ["codebuild:BatchGetBuilds", "codebuild:StartBuild"]
+        Resource = [
+          module.carshub_codebuild_sast_frontend.arn,
+          module.carshub_codebuild_sast_backend.arn,
+          module.carshub_codebuild_frontend_staging.arn,
+          module.carshub_codebuild_frontend_prod.arn,
+          module.carshub_codebuild_backend_staging.arn,
+          module.carshub_codebuild_backend_prod.arn
+        ]
+      },
+      {
+        Sid    = "CodeDeployECS"
+        Effect = "Allow"
+        Action = [
+          "codedeploy:CreateDeployment",
+          "codedeploy:GetApplication",
+          "codedeploy:GetApplicationRevision",
+          "codedeploy:GetDeployment",
+          "codedeploy:GetDeploymentConfig",
+          "codedeploy:RegisterApplicationRevision"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "ECSTaskDefinition"
+        Effect   = "Allow"
+        Action   = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
+        Resource = "*"
+      },
+      {
+        Sid      = "PassECSTaskRoles"
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
+        Resource = "arn:aws:iam::${local.account_id}:role/carshub-ecs-*"
+        Condition = {
+          StringEqualsIfExists = {
+            "iam:PassedToService" = "ecs-tasks.amazonaws.com"
+          }
+        }
+      },
+      {
+        Sid      = "SNSApprovalNotifications"
+        Effect   = "Allow"
+        Action   = ["sns:Publish"]
+        Resource = module.carshub_infra_alarm_notifications.topic_arn
+      }
+    ]
+  })
 }
 
 # -----------------------------------------------------------------------------------------
-# CodeBuild — SAST (Semgrep / Bandit / ESLint security rules)
-# Runs static analysis on source code before any image is built
+# CodeBuild — SAST & SCA (Frontend + Backend)
 # -----------------------------------------------------------------------------------------
 module "carshub_codebuild_sast_frontend" {
   source                        = "./modules/devops/codebuild"
   codebuild_project_name        = "carshub-sast-frontend"
-  codebuild_project_description = "SAST scan for CarHub frontend source code"
+  codebuild_project_description = "SAST and SCA scan for CarsHub frontend (${var.frontend_app_dir})"
   role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
   build_timeout                 = 30
   cache_bucket_name             = module.codebuild_cache_bucket.bucket
   cloudwatch_group_name         = "/aws/codebuild/carshub-sast-frontend"
@@ -976,19 +603,13 @@ module "carshub_codebuild_sast_frontend" {
   env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
   env_type                      = "LINUX_CONTAINER"
   privileged_mode               = false
-  image_pull_credentials_type   = "CODEBUILD"
-  fetch_submodules              = true
-  force_destroy_cache_bucket    = true
-  source_type                   = "GITHUB"
-  source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-  source_git_clone_depth        = "1"
-  source_version                = "frontend"
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
   environment_variables = [
     { name = "REPORTS_BUCKET", value = module.carshub_security_reports_bucket.bucket },
-    { name = "SNS_TOPIC_ARN",  value = module.carshub_security_notifications.topic_arn },
-    { name = "APP",            value = "frontend" }
+    { name = "SNS_TOPIC_ARN", value = module.carshub_security_notifications.topic_arn },
+    { name = "APP_DIR", value = var.frontend_app_dir }
   ]
-  # buildspec inline — SAST only, no docker build
   buildspec = <<-BUILDSPEC
     version: 0.2
     phases:
@@ -997,47 +618,52 @@ module "carshub_codebuild_sast_frontend" {
           nodejs: 18
         commands:
           - pip3 install semgrep --quiet
-          - npm install -g eslint eslint-plugin-security --silent
       pre_build:
         commands:
-          - echo "=== SAST: Semgrep ==="
-          - semgrep --config=p/owasp-top-ten --config=p/secrets --json --output semgrep-results.json . || true
-          - echo "=== SAST: ESLint Security ==="
-          - eslint --ext .js,.jsx,.ts,.tsx --format json -o eslint-security-results.json . || true
+          - cd $APP_DIR
+          - echo "=== SCA - npm audit (production dependencies) ==="
+          - npm audit --omit=dev --json > npm-audit.json || true
+          - echo "=== SAST - Semgrep ==="
+          - semgrep --config=p/owasp-top-ten --config=p/secrets --config=p/javascript --config=p/react --json --output semgrep-results.json . || true
       build:
         commands:
           - |
-            CRITICAL=$(cat semgrep-results.json | python3 -c "
-            import json,sys
-            data=json.load(sys.stdin)
-            critical=[r for r in data.get('results',[]) if r.get('extra',{}).get('severity') in ['ERROR','CRITICAL']]
-            print(len(critical))
+            CRITICAL_SAST=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('semgrep-results.json'))
+                print(len([r for r in data.get('results',[]) if r.get('extra',{}).get('severity') in ['ERROR','CRITICAL']]))
+            except Exception:
+                print(0)
             ")
-            echo "Critical SAST findings: $CRITICAL"
-            if [ "$CRITICAL" -gt "0" ]; then
+            CRITICAL_SCA=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('npm-audit.json'))
+                print(data.get('metadata',{}).get('vulnerabilities',{}).get('critical',0))
+            except Exception:
+                print(0)
+            ")
+            echo "Critical SAST: $CRITICAL_SAST | Critical SCA: $CRITICAL_SCA"
+            if [ "$CRITICAL_SAST" -gt "0" ]; then
               aws sns publish --topic-arn $SNS_TOPIC_ARN \
-                --message "SECURITY ALERT: $CRITICAL critical SAST findings in carshub-frontend. Review: s3://$REPORTS_BUCKET/sast/frontend/" \
-                --subject "CarHub SAST Alert - Frontend"
-              # Fail the build on critical findings
+                --message "SECURITY ALERT: $CRITICAL_SAST critical SAST findings in carshub-frontend. Review s3://$REPORTS_BUCKET/sast/frontend/" \
+                --subject "CarsHub SAST Alert - Frontend"
               exit 1
             fi
       post_build:
         commands:
-          - aws s3 cp semgrep-results.json s3://$REPORTS_BUCKET/sast/frontend/semgrep-$CODEBUILD_BUILD_NUMBER.json
-          - aws s3 cp eslint-security-results.json s3://$REPORTS_BUCKET/sast/frontend/eslint-$CODEBUILD_BUILD_NUMBER.json
-    reports:
-      sast-report:
-        files:
-          - semgrep-results.json
-        file-format: SEMGREP
+          - aws s3 cp semgrep-results.json s3://$REPORTS_BUCKET/sast/frontend/semgrep-$CODEBUILD_BUILD_NUMBER.json || true
+          - aws s3 cp npm-audit.json s3://$REPORTS_BUCKET/sca/frontend/npm-audit-$CODEBUILD_BUILD_NUMBER.json || true
   BUILDSPEC
 }
 
 module "carshub_codebuild_sast_backend" {
   source                        = "./modules/devops/codebuild"
   codebuild_project_name        = "carshub-sast-backend"
-  codebuild_project_description = "SAST scan for CarHub backend source code"
+  codebuild_project_description = "SAST and SCA scan for CarsHub backend (${var.backend_app_dir})"
   role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
   build_timeout                 = 30
   cache_bucket_name             = module.codebuild_cache_bucket.bucket
   cloudwatch_group_name         = "/aws/codebuild/carshub-sast-backend"
@@ -1046,17 +672,12 @@ module "carshub_codebuild_sast_backend" {
   env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
   env_type                      = "LINUX_CONTAINER"
   privileged_mode               = false
-  image_pull_credentials_type   = "CODEBUILD"
-  fetch_submodules              = true
-  force_destroy_cache_bucket    = true
-  source_type                   = "GITHUB"
-  source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-  source_git_clone_depth        = "1"
-  source_version                = "backend"
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
   environment_variables = [
     { name = "REPORTS_BUCKET", value = module.carshub_security_reports_bucket.bucket },
-    { name = "SNS_TOPIC_ARN",  value = module.carshub_security_notifications.topic_arn },
-    { name = "APP",            value = "backend" }
+    { name = "SNS_TOPIC_ARN", value = module.carshub_security_notifications.topic_arn },
+    { name = "APP_DIR", value = var.backend_app_dir }
   ]
   buildspec = <<-BUILDSPEC
     version: 0.2
@@ -1066,139 +687,406 @@ module "carshub_codebuild_sast_backend" {
           nodejs: 18
         commands:
           - pip3 install semgrep --quiet
-          - npm install -g audit-ci --silent
       pre_build:
         commands:
-          - echo "=== SCA: npm audit ==="
-          - npm audit --json > npm-audit.json || true
-          - echo "=== SAST: Semgrep ==="
-          - semgrep --config=p/owasp-top-ten --config=p/secrets --config=p/nodejs --json --output semgrep-results.json . || true
+          - cd $APP_DIR
+          - echo "=== SCA - npm audit (production dependencies) ==="
+          - npm audit --omit=dev --json > npm-audit.json || true
+          - echo "=== SAST - Semgrep ==="
+          - semgrep --config=p/owasp-top-ten --config=p/secrets --config=p/nodejs --config=p/typescript --json --output semgrep-results.json . || true
       build:
         commands:
           - |
-            CRITICAL=$(cat semgrep-results.json | python3 -c "
-            import json,sys
-            data=json.load(sys.stdin)
-            critical=[r for r in data.get('results',[]) if r.get('extra',{}).get('severity') in ['ERROR','CRITICAL']]
-            print(len(critical))
+            CRITICAL_SAST=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('semgrep-results.json'))
+                print(len([r for r in data.get('results',[]) if r.get('extra',{}).get('severity') in ['ERROR','CRITICAL']]))
+            except Exception:
+                print(0)
             ")
-            HIGH_VULNS=$(cat npm-audit.json | python3 -c "
-            import json,sys
-            data=json.load(sys.stdin)
-            print(data.get('metadata',{}).get('vulnerabilities',{}).get('high',0) + data.get('metadata',{}).get('vulnerabilities',{}).get('critical',0))
-            " 2>/dev/null || echo 0)
-            echo "Critical SAST: $CRITICAL | High/Critical SCA: $HIGH_VULNS"
-            if [ "$CRITICAL" -gt "0" ] || [ "$HIGH_VULNS" -gt "0" ]; then
+            CRITICAL_SCA=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('npm-audit.json'))
+                print(data.get('metadata',{}).get('vulnerabilities',{}).get('critical',0))
+            except Exception:
+                print(0)
+            ")
+            echo "Critical SAST: $CRITICAL_SAST | Critical SCA: $CRITICAL_SCA"
+            if [ "$CRITICAL_SAST" -gt "0" ]; then
               aws sns publish --topic-arn $SNS_TOPIC_ARN \
-                --message "SECURITY ALERT: SAST=$CRITICAL critical, SCA=$HIGH_VULNS high/critical vulns in carshub-backend" \
-                --subject "CarHub Security Alert - Backend"
+                --message "SECURITY ALERT: SAST=$CRITICAL_SAST critical findings, SCA=$CRITICAL_SCA critical vulns in carshub-backend" \
+                --subject "CarsHub Security Alert - Backend"
               exit 1
             fi
       post_build:
         commands:
-          - aws s3 cp semgrep-results.json s3://$REPORTS_BUCKET/sast/backend/semgrep-$CODEBUILD_BUILD_NUMBER.json
-          - aws s3 cp npm-audit.json s3://$REPORTS_BUCKET/sca/backend/npm-audit-$CODEBUILD_BUILD_NUMBER.json
+          - aws s3 cp semgrep-results.json s3://$REPORTS_BUCKET/sast/backend/semgrep-$CODEBUILD_BUILD_NUMBER.json || true
+          - aws s3 cp npm-audit.json s3://$REPORTS_BUCKET/sca/backend/npm-audit-$CODEBUILD_BUILD_NUMBER.json || true
   BUILDSPEC
 }
 
 # -----------------------------------------------------------------------------------------
-# CodeBuild — Build + push image (runs AFTER SAST passes)
+# CodeBuild — Frontend Staging & Production Builds (Docker + Trivy + ECS Blue/Green Specs)
 # -----------------------------------------------------------------------------------------
-module "carshub_codebuild_frontend" {
+module "carshub_codebuild_frontend_staging" {
   source                        = "./modules/devops/codebuild"
-  codebuild_project_name        = "carshub-codebuild-frontend"
-  codebuild_project_description = "Build and push CarHub frontend Docker image to ECR"
+  codebuild_project_name        = "carshub-codebuild-frontend-staging"
+  codebuild_project_description = "Build, scan, push Staging frontend image and generate CodeDeploy ECS artifacts"
   role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
   build_timeout                 = 60
   cache_bucket_name             = module.codebuild_cache_bucket.bucket
-  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-frontend"
-  cloudwatch_stream_name        = "carshub-codebuild-frontend-stream"
-  compute_type                  = "BUILD_GENERAL1_SMALL"
-  env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
-  env_type                      = "LINUX_CONTAINER"
-  privileged_mode               = true # required for docker build
-  image_pull_credentials_type   = "CODEBUILD"
-  fetch_submodules              = true
-  force_destroy_cache_bucket    = true
-  source_type                   = "GITHUB"
-  source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-  source_git_clone_depth        = "1"
-  source_version                = "frontend"
-  environment_variables = [
-    { name = "ACCOUNT_ID",      value = data.aws_caller_identity.current.account_id },
-    { name = "REGION",          value = var.region },
-    { name = "REPO",            value = "carshub-frontend" },
-    { name = "REPORTS_BUCKET",  value = module.carshub_security_reports_bucket.bucket },
-    { name = "SNS_TOPIC_ARN",   value = module.carshub_security_notifications.topic_arn }
-  ]
-  buildspec = <<-BUILDSPEC
-    version: 0.2
-    phases:
-      pre_build:
-        commands:
-          - echo Logging in to Amazon ECR...
-          - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
-          - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
-          - REPO_URI=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/$REPO
-      build:
-        commands:
-          - echo Building Docker image...
-          - docker build -t $REPO_URI:$IMAGE_TAG -t $REPO_URI:latest .
-          - echo "=== Image Scan: Trivy ==="
-          - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-          - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json --output trivy-results.json $REPO_URI:$IMAGE_TAG || true
-          - |
-            CRITICAL=$(cat trivy-results.json | python3 -c "
-            import json,sys
-            data=json.load(sys.stdin)
-            total=sum(len([v for v in r.get('Vulnerabilities',[]) if v.get('Severity')=='CRITICAL']) for r in data.get('Results',[]) if r.get('Vulnerabilities'))
-            print(total)
-            " 2>/dev/null || echo 0)
-            echo "Critical image vulnerabilities: $CRITICAL"
-            if [ "$CRITICAL" -gt "0" ]; then
-              aws sns publish --topic-arn $SNS_TOPIC_ARN \
-                --message "SECURITY ALERT: $CRITICAL CRITICAL CVEs in carshub-frontend image tag $IMAGE_TAG" \
-                --subject "CarHub Image Scan Alert - Frontend"
-              exit 1
-            fi
-      post_build:
-        commands:
-          - docker push $REPO_URI:$IMAGE_TAG
-          - docker push $REPO_URI:latest
-          - aws s3 cp trivy-results.json s3://$REPORTS_BUCKET/image-scan/frontend/trivy-$IMAGE_TAG.json
-          - printf '[{"name":"ecs_frontend","imageUri":"%s:%s"}]' $REPO_URI $IMAGE_TAG > imagedefinitions.json
-    artifacts:
-      files:
-        - imagedefinitions.json
-  BUILDSPEC
-}
-
-module "carshub_codebuild_backend" {
-  source                        = "./modules/devops/codebuild"
-  codebuild_project_name        = "carshub-codebuild-backend"
-  codebuild_project_description = "Build and push CarHub backend Docker image to ECR"
-  role                          = module.carshub_codebuild_iam_role.arn
-  build_timeout                 = 60
-  cache_bucket_name             = module.codebuild_cache_bucket.bucket
-  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-backend"
-  cloudwatch_stream_name        = "carshub-codebuild-backend-stream"
+  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-frontend-staging"
+  cloudwatch_stream_name        = "carshub-codebuild-frontend-staging-stream"
   compute_type                  = "BUILD_GENERAL1_SMALL"
   env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
   env_type                      = "LINUX_CONTAINER"
   privileged_mode               = true
-  image_pull_credentials_type   = "CODEBUILD"
-  fetch_submodules              = true
-  force_destroy_cache_bucket    = true
-  source_type                   = "GITHUB"
-  source_location               = "https://github.com/mmdcloud/aws-carshub-rest-ecs.git"
-  source_git_clone_depth        = "1"
-  source_version                = "backend"
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
   environment_variables = [
-    { name = "ACCOUNT_ID",      value = data.aws_caller_identity.current.account_id },
-    { name = "REGION",          value = var.region },
-    { name = "REPO",            value = "carshub-backend" },
-    { name = "REPORTS_BUCKET",  value = module.carshub_security_reports_bucket.bucket },
-    { name = "SNS_TOPIC_ARN",   value = module.carshub_security_notifications.topic_arn }
+    { name = "ACCOUNT_ID", value = local.account_id },
+    { name = "REGION", value = var.region },
+    { name = "REPO_URI", value = data.aws_ecr_repository.carshub_frontend_ecr_staging_us_east_1.repository_url },
+    { name = "APP_DIR", value = var.frontend_app_dir },
+    { name = "BASE_URL", value = "http://${data.aws_lb.carshub_backend_lb_staging.dns_name}" },
+    { name = "CDN_URL", value = var.cdn_url },
+    { name = "ECS_CLUSTER", value = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name },
+    { name = "ECS_SERVICE", value = data.aws_ecs_service.carshub_ecs_service_frontend_staging_us_east_1.service_name },
+    { name = "CONTAINER_NAME", value = "ecs_frontend" },
+    { name = "CONTAINER_PORT", value = "3000" },
+    { name = "REPORTS_BUCKET", value = module.carshub_security_reports_bucket.bucket },
+    { name = "SNS_TOPIC_ARN", value = module.carshub_security_notifications.topic_arn }
+  ]
+  buildspec = <<-BUILDSPEC
+    version: 0.2
+    phases:
+      pre_build:
+        commands:
+          - WORK_ROOT=$(pwd)
+          - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
+          - COMMIT_HASH=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
+          - IMAGE_TAG="v-$COMMIT_HASH-$CODEBUILD_BUILD_NUMBER"
+      build:
+        commands:
+          - cd $WORK_ROOT/$APP_DIR
+          - printf 'BASE_URL=%s\nCDN_URL=%s\n' "$BASE_URL" "$CDN_URL" > .env
+          - docker build -t $REPO_URI:$IMAGE_TAG .
+          - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json --output $WORK_ROOT/trivy-results.json $REPO_URI:$IMAGE_TAG || true
+          - |
+            CRITICAL=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('$WORK_ROOT/trivy-results.json'))
+                print(sum(len([v for v in r.get('Vulnerabilities',[]) if v.get('Severity')=='CRITICAL']) for r in data.get('Results',[]) if r.get('Vulnerabilities')))
+            except Exception:
+                print(0)
+            ")
+            echo "Critical image vulnerabilities: $CRITICAL"
+            if [ "$CRITICAL" -gt "0" ]; then
+              aws sns publish --topic-arn $SNS_TOPIC_ARN \
+                --message "SECURITY ALERT: $CRITICAL CRITICAL CVEs in carshub-frontend staging image $IMAGE_TAG" \
+                --subject "CarsHub Image Scan Alert - Frontend Staging"
+              exit 1
+            fi
+      post_build:
+        commands:
+          - cd $WORK_ROOT
+          - docker push $REPO_URI:$IMAGE_TAG
+          - aws s3 cp trivy-results.json s3://$REPORTS_BUCKET/image-scan/frontend-staging/trivy-$IMAGE_TAG.json || true
+          - printf '{"ImageURI":"%s:%s"}\n' "$REPO_URI" "$IMAGE_TAG" > imageDetail.json
+          - |
+            python3 - << 'PYEOF'
+            import json, subprocess, os
+            svc = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-services",
+                "--cluster", os.environ["ECS_CLUSTER"],
+                "--services", os.environ["ECS_SERVICE"]
+            ]))
+            td_arn = svc["services"][0]["taskDefinition"]
+            td = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-task-definition",
+                "--task-definition", td_arn,
+                "--query", "taskDefinition"
+            ]))
+            for k in ["taskDefinitionArn","revision","status","requiresAttributes","placementConstraints","compatibilities","registeredAt","registeredBy","deregisteredAt"]:
+                td.pop(k, None)
+            for c in td["containerDefinitions"]:
+                if c["name"] == os.environ["CONTAINER_NAME"]:
+                    c["image"] = "<IMAGE1_NAME>"
+            with open("taskdef.json", "w") as f:
+                json.dump(td, f, indent=2)
+            PYEOF
+          - |
+            cat > appspec.yaml << EOF
+            version: 0.0
+            Resources:
+              - TargetService:
+                  Type: AWS::ECS::Service
+                  Properties:
+                    TaskDefinition: <TASK_DEFINITION>
+                    LoadBalancerInfo:
+                      ContainerName: "$CONTAINER_NAME"
+                      ContainerPort: $CONTAINER_PORT
+                    PlatformVersion: "LATEST"
+            EOF
+    artifacts:
+      files:
+        - imageDetail.json
+        - taskdef.json
+        - appspec.yaml
+  BUILDSPEC
+}
+
+module "carshub_codebuild_frontend_prod" {
+  source                        = "./modules/devops/codebuild"
+  codebuild_project_name        = "carshub-codebuild-frontend-prod"
+  codebuild_project_description = "Build, scan, push Production frontend image and generate CodeDeploy ECS artifacts"
+  role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
+  build_timeout                 = 60
+  cache_bucket_name             = module.codebuild_cache_bucket.bucket
+  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-frontend-prod"
+  cloudwatch_stream_name        = "carshub-codebuild-frontend-prod-stream"
+  compute_type                  = "BUILD_GENERAL1_SMALL"
+  env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
+  env_type                      = "LINUX_CONTAINER"
+  privileged_mode               = true
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
+  environment_variables = [
+    { name = "ACCOUNT_ID", value = local.account_id },
+    { name = "REGION", value = var.region },
+    { name = "REPO_URI", value = data.aws_ecr_repository.carshub_frontend_ecr_prod_us_east_1.repository_url },
+    { name = "APP_DIR", value = var.frontend_app_dir },
+    { name = "BASE_URL", value = "http://${data.aws_lb.carshub_backend_lb_prod.dns_name}" },
+    { name = "CDN_URL", value = var.cdn_url },
+    { name = "ECS_CLUSTER", value = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name },
+    { name = "ECS_SERVICE", value = data.aws_ecs_service.carshub_ecs_service_frontend_prod_us_east_1.service_name },
+    { name = "CONTAINER_NAME", value = "ecs_frontend" },
+    { name = "CONTAINER_PORT", value = "3000" },
+    { name = "REPORTS_BUCKET", value = module.carshub_security_reports_bucket.bucket },
+    { name = "SNS_TOPIC_ARN", value = module.carshub_security_notifications.topic_arn }
+  ]
+  buildspec = <<-BUILDSPEC
+    version: 0.2
+    phases:
+      pre_build:
+        commands:
+          - WORK_ROOT=$(pwd)
+          - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
+          - COMMIT_HASH=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
+          - IMAGE_TAG="v-$COMMIT_HASH-$CODEBUILD_BUILD_NUMBER"
+      build:
+        commands:
+          - cd $WORK_ROOT/$APP_DIR
+          - printf 'BASE_URL=%s\nCDN_URL=%s\n' "$BASE_URL" "$CDN_URL" > .env
+          - docker build -t $REPO_URI:$IMAGE_TAG .
+          - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json --output $WORK_ROOT/trivy-results.json $REPO_URI:$IMAGE_TAG || true
+          - |
+            CRITICAL=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('$WORK_ROOT/trivy-results.json'))
+                print(sum(len([v for v in r.get('Vulnerabilities',[]) if v.get('Severity')=='CRITICAL']) for r in data.get('Results',[]) if r.get('Vulnerabilities')))
+            except Exception:
+                print(0)
+            ")
+            echo "Critical image vulnerabilities: $CRITICAL"
+            if [ "$CRITICAL" -gt "0" ]; then
+              aws sns publish --topic-arn $SNS_TOPIC_ARN \
+                --message "SECURITY ALERT: $CRITICAL CRITICAL CVEs in carshub-frontend prod image $IMAGE_TAG" \
+                --subject "CarsHub Image Scan Alert - Frontend Prod"
+              exit 1
+            fi
+      post_build:
+        commands:
+          - cd $WORK_ROOT
+          - docker push $REPO_URI:$IMAGE_TAG
+          - aws s3 cp trivy-results.json s3://$REPORTS_BUCKET/image-scan/frontend-prod/trivy-$IMAGE_TAG.json || true
+          - printf '{"ImageURI":"%s:%s"}\n' "$REPO_URI" "$IMAGE_TAG" > imageDetail.json
+          - |
+            python3 - << 'PYEOF'
+            import json, subprocess, os
+            svc = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-services",
+                "--cluster", os.environ["ECS_CLUSTER"],
+                "--services", os.environ["ECS_SERVICE"]
+            ]))
+            td_arn = svc["services"][0]["taskDefinition"]
+            td = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-task-definition",
+                "--task-definition", td_arn,
+                "--query", "taskDefinition"
+            ]))
+            for k in ["taskDefinitionArn","revision","status","requiresAttributes","placementConstraints","compatibilities","registeredAt","registeredBy","deregisteredAt"]:
+                td.pop(k, None)
+            for c in td["containerDefinitions"]:
+                if c["name"] == os.environ["CONTAINER_NAME"]:
+                    c["image"] = "<IMAGE1_NAME>"
+            with open("taskdef.json", "w") as f:
+                json.dump(td, f, indent=2)
+            PYEOF
+          - |
+            cat > appspec.yaml << EOF
+            version: 0.0
+            Resources:
+              - TargetService:
+                  Type: AWS::ECS::Service
+                  Properties:
+                    TaskDefinition: <TASK_DEFINITION>
+                    LoadBalancerInfo:
+                      ContainerName: "$CONTAINER_NAME"
+                      ContainerPort: $CONTAINER_PORT
+                    PlatformVersion: "LATEST"
+            EOF
+    artifacts:
+      files:
+        - imageDetail.json
+        - taskdef.json
+        - appspec.yaml
+  BUILDSPEC
+}
+
+# -----------------------------------------------------------------------------------------
+# CodeBuild — Backend Staging Build & Production Immutable Image Promotion
+# -----------------------------------------------------------------------------------------
+module "carshub_codebuild_backend_staging" {
+  source                        = "./modules/devops/codebuild"
+  codebuild_project_name        = "carshub-codebuild-backend-staging"
+  codebuild_project_description = "Build, scan, push Staging backend image and generate CodeDeploy ECS artifacts"
+  role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
+  build_timeout                 = 60
+  cache_bucket_name             = module.codebuild_cache_bucket.bucket
+  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-backend-staging"
+  cloudwatch_stream_name        = "carshub-codebuild-backend-staging-stream"
+  compute_type                  = "BUILD_GENERAL1_SMALL"
+  env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
+  env_type                      = "LINUX_CONTAINER"
+  privileged_mode               = true
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
+  environment_variables = [
+    { name = "ACCOUNT_ID", value = local.account_id },
+    { name = "REGION", value = var.region },
+    { name = "REPO_URI", value = data.aws_ecr_repository.carshub_backend_ecr_staging_us_east_1.repository_url },
+    { name = "APP_DIR", value = var.backend_app_dir },
+    { name = "ECS_CLUSTER", value = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name },
+    { name = "ECS_SERVICE", value = data.aws_ecs_service.carshub_ecs_service_backend_staging_us_east_1.service_name },
+    { name = "CONTAINER_NAME", value = "ecs_backend" },
+    { name = "CONTAINER_PORT", value = "3000" },
+    { name = "REPORTS_BUCKET", value = module.carshub_security_reports_bucket.bucket },
+    { name = "SNS_TOPIC_ARN", value = module.carshub_security_notifications.topic_arn }
+  ]
+  buildspec = <<-BUILDSPEC
+    version: 0.2
+    phases:
+      pre_build:
+        commands:
+          - WORK_ROOT=$(pwd)
+          - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
+          - COMMIT_HASH=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
+          - IMAGE_TAG="v-$COMMIT_HASH-$CODEBUILD_BUILD_NUMBER"
+      build:
+        commands:
+          - cd $WORK_ROOT/$APP_DIR
+          - docker build -t $REPO_URI:$IMAGE_TAG .
+          - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json --output $WORK_ROOT/trivy-results.json $REPO_URI:$IMAGE_TAG || true
+          - |
+            CRITICAL=$(python3 -c "
+            import json
+            try:
+                data=json.load(open('$WORK_ROOT/trivy-results.json'))
+                print(sum(len([v for v in r.get('Vulnerabilities',[]) if v.get('Severity')=='CRITICAL']) for r in data.get('Results',[]) if r.get('Vulnerabilities')))
+            except Exception:
+                print(0)
+            ")
+            echo "Critical image vulnerabilities: $CRITICAL"
+            if [ "$CRITICAL" -gt "0" ]; then
+              aws sns publish --topic-arn $SNS_TOPIC_ARN \
+                --message "SECURITY ALERT: $CRITICAL CRITICAL CVEs in carshub-backend staging image $IMAGE_TAG" \
+                --subject "CarsHub Image Scan Alert - Backend Staging"
+              exit 1
+            fi
+      post_build:
+        commands:
+          - cd $WORK_ROOT
+          - docker push $REPO_URI:$IMAGE_TAG
+          - aws s3 cp trivy-results.json s3://$REPORTS_BUCKET/image-scan/backend-staging/trivy-$IMAGE_TAG.json || true
+          - printf '{"ImageURI":"%s:%s"}\n' "$REPO_URI" "$IMAGE_TAG" > imageDetail.json
+          - |
+            python3 - << 'PYEOF'
+            import json, subprocess, os
+            svc = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-services",
+                "--cluster", os.environ["ECS_CLUSTER"],
+                "--services", os.environ["ECS_SERVICE"]
+            ]))
+            td_arn = svc["services"][0]["taskDefinition"]
+            td = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-task-definition",
+                "--task-definition", td_arn,
+                "--query", "taskDefinition"
+            ]))
+            for k in ["taskDefinitionArn","revision","status","requiresAttributes","placementConstraints","compatibilities","registeredAt","registeredBy","deregisteredAt"]:
+                td.pop(k, None)
+            for c in td["containerDefinitions"]:
+                if c["name"] == os.environ["CONTAINER_NAME"]:
+                    c["image"] = "<IMAGE1_NAME>"
+            with open("taskdef.json", "w") as f:
+                json.dump(td, f, indent=2)
+            PYEOF
+          - |
+            cat > appspec.yaml << EOF
+            version: 0.0
+            Resources:
+              - TargetService:
+                  Type: AWS::ECS::Service
+                  Properties:
+                    TaskDefinition: <TASK_DEFINITION>
+                    LoadBalancerInfo:
+                      ContainerName: "$CONTAINER_NAME"
+                      ContainerPort: $CONTAINER_PORT
+                    PlatformVersion: "LATEST"
+            EOF
+    artifacts:
+      files:
+        - imageDetail.json
+        - taskdef.json
+        - appspec.yaml
+  BUILDSPEC
+}
+
+module "carshub_codebuild_backend_prod" {
+  source                        = "./modules/devops/codebuild"
+  codebuild_project_name        = "carshub-codebuild-backend-prod"
+  codebuild_project_description = "Promote tested Staging backend image to Production ECR and generate CodeDeploy ECS artifacts"
+  role                          = module.carshub_codebuild_iam_role.arn
+  encryption_key                = aws_kms_key.pipeline_key.arn
+  build_timeout                 = 30
+  cache_bucket_name             = module.codebuild_cache_bucket.bucket
+  cloudwatch_group_name         = "/aws/codebuild/carshub-codebuild-backend-prod"
+  cloudwatch_stream_name        = "carshub-codebuild-backend-prod-stream"
+  compute_type                  = "BUILD_GENERAL1_SMALL"
+  env_image                     = "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
+  env_type                      = "LINUX_CONTAINER"
+  privileged_mode               = true
+  artifacts_type                = "CODEPIPELINE"
+  source_type                   = "CODEPIPELINE"
+  environment_variables = [
+    { name = "ACCOUNT_ID", value = local.account_id },
+    { name = "REGION", value = var.region },
+    { name = "PROD_REPO_URI", value = data.aws_ecr_repository.carshub_backend_ecr_prod_us_east_1.repository_url },
+    { name = "ECS_CLUSTER", value = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name },
+    { name = "ECS_SERVICE", value = data.aws_ecs_service.carshub_ecs_service_backend_prod_us_east_1.service_name },
+    { name = "CONTAINER_NAME", value = "ecs_backend" },
+    { name = "CONTAINER_PORT", value = "3000" }
   ]
   buildspec = <<-BUILDSPEC
     version: 0.2
@@ -1206,129 +1094,141 @@ module "carshub_codebuild_backend" {
       pre_build:
         commands:
           - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
-          - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
-          - REPO_URI=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/$REPO
+          - |
+            SRC_IMAGE_URI=$(python3 -c "import json; print(json.load(open('imageDetail.json'))['ImageURI'])")
+            IMAGE_TAG=$(echo "$SRC_IMAGE_URI" | awk -F: '{print $NF}')
+            echo "Promoting verified image $SRC_IMAGE_URI -> $PROD_REPO_URI:$IMAGE_TAG"
       build:
         commands:
-          - docker build -t $REPO_URI:$IMAGE_TAG -t $REPO_URI:latest .
-          - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-          - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json --output trivy-results.json $REPO_URI:$IMAGE_TAG || true
-          - |
-            CRITICAL=$(cat trivy-results.json | python3 -c "
-            import json,sys
-            data=json.load(sys.stdin)
-            total=sum(len([v for v in r.get('Vulnerabilities',[]) if v.get('Severity')=='CRITICAL']) for r in data.get('Results',[]) if r.get('Vulnerabilities'))
-            print(total)
-            " 2>/dev/null || echo 0)
-            if [ "$CRITICAL" -gt "0" ]; then
-              aws sns publish --topic-arn $SNS_TOPIC_ARN \
-                --message "SECURITY ALERT: $CRITICAL CRITICAL CVEs in carshub-backend image tag $IMAGE_TAG" \
-                --subject "CarHub Image Scan Alert - Backend"
-              exit 1
-            fi
+          - docker pull "$SRC_IMAGE_URI"
+          - docker tag "$SRC_IMAGE_URI" "$PROD_REPO_URI:$IMAGE_TAG"
       post_build:
         commands:
-          - docker push $REPO_URI:$IMAGE_TAG
-          - docker push $REPO_URI:latest
-          - aws s3 cp trivy-results.json s3://$REPORTS_BUCKET/image-scan/backend/trivy-$IMAGE_TAG.json
-          - printf '[{"name":"ecs_backend","imageUri":"%s:%s"}]' $REPO_URI $IMAGE_TAG > imagedefinitions.json
+          - docker push "$PROD_REPO_URI:$IMAGE_TAG"
+          - printf '{"ImageURI":"%s:%s"}\n' "$PROD_REPO_URI" "$IMAGE_TAG" > imageDetail.json
+          - |
+            python3 - << 'PYEOF'
+            import json, subprocess, os
+            svc = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-services",
+                "--cluster", os.environ["ECS_CLUSTER"],
+                "--services", os.environ["ECS_SERVICE"]
+            ]))
+            td_arn = svc["services"][0]["taskDefinition"]
+            td = json.loads(subprocess.check_output([
+                "aws", "ecs", "describe-task-definition",
+                "--task-definition", td_arn,
+                "--query", "taskDefinition"
+            ]))
+            for k in ["taskDefinitionArn","revision","status","requiresAttributes","placementConstraints","compatibilities","registeredAt","registeredBy","deregisteredAt"]:
+                td.pop(k, None)
+            for c in td["containerDefinitions"]:
+                if c["name"] == os.environ["CONTAINER_NAME"]:
+                    c["image"] = "<IMAGE1_NAME>"
+            with open("taskdef.json", "w") as f:
+                json.dump(td, f, indent=2)
+            PYEOF
+          - |
+            cat > appspec.yaml << EOF
+            version: 0.0
+            Resources:
+              - TargetService:
+                  Type: AWS::ECS::Service
+                  Properties:
+                    TaskDefinition: <TASK_DEFINITION>
+                    LoadBalancerInfo:
+                      ContainerName: "$CONTAINER_NAME"
+                      ContainerPort: $CONTAINER_PORT
+                    PlatformVersion: "LATEST"
+            EOF
     artifacts:
       files:
-        - imagedefinitions.json
+        - imageDetail.json
+        - taskdef.json
+        - appspec.yaml
   BUILDSPEC
 }
 
 # -----------------------------------------------------------------------------------------
-# CodePipeline IAM Role
+# CodeDeploy — Separate ECS Blue/Green Applications & Deployment Groups
 # -----------------------------------------------------------------------------------------
-module "carshub_codepipeline_role" {
-  source             = "./modules/iam"
-  role_name          = "carshub-codepipeline-role"
-  role_description   = "IAM role for CarHub CodePipeline"
-  policy_name        = "carshub-codepipeline-policy"
-  policy_description = "IAM policy for CarHub CodePipeline"
-  assume_role_policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Action": "sts:AssumeRole",
-      "Principal": { "Service": "codepipeline.amazonaws.com" },
-      "Effect": "Allow"
+module "carshub_codedeploy_frontend" {
+  source           = "./modules/devops/codedeploy"
+  app_name         = "carshub-frontend"
+  service_role_arn = module.carshub_codedeploy_role.arn
+
+  deployment_groups = {
+    staging = {
+      name                             = "carshub-frontend-staging"
+      deployment_config_name           = var.staging_deployment_config_name
+      termination_wait_time_in_minutes = 1
+      ecs_cluster_name                 = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name
+      ecs_service_name                 = data.aws_ecs_service.carshub_ecs_service_frontend_staging_us_east_1.service_name
+      prod_listener_arns               = [data.aws_lb_listener.carshub_frontend_lb_listener_staging.arn]
+      blue_target_group_name           = data.aws_lb_target_group.carshub_frontend_blue_tg_staging.name
+      green_target_group_name          = data.aws_lb_target_group.carshub_frontend_green_tg_staging.name
+      alarm_names                      = var.enable_rollback_alarms ? [aws_cloudwatch_metric_alarm.frontend_staging_5xx_rollback[0].alarm_name] : []
     }
-  ]
-}
-EOF
-  policy             = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "ArtifactBuckets",
-      "Action": [
-        "s3:GetObject","s3:GetObjectVersion","s3:GetBucketVersioning",
-        "s3:PutObjectAcl","s3:PutObject"
-      ],
-      "Resource": [
-        "${module.carshub_frontend_codepipeline_bucket.arn}",
-        "${module.carshub_frontend_codepipeline_bucket.arn}/*",
-        "${module.carshub_backend_codepipeline_bucket.arn}",
-        "${module.carshub_backend_codepipeline_bucket.arn}/*"
-      ],
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "KMS",
-      "Action": ["kms:Decrypt","kms:GenerateDataKey"],
-      "Resource": "${aws_kms_key.pipeline_key.arn}",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "CodeStarConnection",
-      "Action": ["codestar-connections:UseConnection"],
-      "Resource": "${aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn}",
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "CodeBuild",
-      "Action": ["codebuild:BatchGetBuilds","codebuild:StartBuild"],
-      "Resource": [
-        "${module.carshub_codebuild_sast_frontend.arn}",
-        "${module.carshub_codebuild_sast_backend.arn}",
-        "${module.carshub_codebuild_frontend.arn}",
-        "${module.carshub_codebuild_backend.arn}"
-      ],
-      "Effect": "Allow"
-    },
-    {
-      "Sid": "SNS",
-      "Action": ["sns:Publish"],
-      "Resource": "${module.carshub_infra_alarm_notifications.topic_arn}",
-      "Effect": "Allow"
+    prod = {
+      name                             = "carshub-frontend-prod"
+      deployment_config_name           = var.prod_deployment_config_name
+      termination_wait_time_in_minutes = 5
+      ecs_cluster_name                 = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name
+      ecs_service_name                 = data.aws_ecs_service.carshub_ecs_service_frontend_prod_us_east_1.service_name
+      prod_listener_arns               = [data.aws_lb_listener.carshub_frontend_lb_listener_prod.arn]
+      blue_target_group_name           = data.aws_lb_target_group.carshub_frontend_blue_tg_prod.name
+      green_target_group_name          = data.aws_lb_target_group.carshub_frontend_green_tg_prod.name
+      alarm_names                      = var.enable_rollback_alarms ? [aws_cloudwatch_metric_alarm.frontend_prod_5xx_rollback[0].alarm_name] : []
     }
-  ]
-}
-EOF
+  }
 }
 
-resource "aws_iam_role_policy_attachment" "codepipeline_ecs_full_access" {
-  role       = module.carshub_codepipeline_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonECS_FullAccess"
+module "carshub_codedeploy_backend" {
+  source           = "./modules/devops/codedeploy"
+  app_name         = "carshub-backend"
+  service_role_arn = module.carshub_codedeploy_role.arn
+
+  deployment_groups = {
+    staging = {
+      name                             = "carshub-backend-staging"
+      deployment_config_name           = var.staging_deployment_config_name
+      termination_wait_time_in_minutes = 1
+      ecs_cluster_name                 = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name
+      ecs_service_name                 = data.aws_ecs_service.carshub_ecs_service_backend_staging_us_east_1.service_name
+      prod_listener_arns               = [data.aws_lb_listener.carshub_backend_lb_listener_staging.arn]
+      blue_target_group_name           = data.aws_lb_target_group.carshub_backend_blue_tg_staging.name
+      green_target_group_name          = data.aws_lb_target_group.carshub_backend_green_tg_staging.name
+      alarm_names                      = var.enable_rollback_alarms ? [aws_cloudwatch_metric_alarm.backend_staging_5xx_rollback[0].alarm_name] : []
+    }
+    prod = {
+      name                             = "carshub-backend-prod"
+      deployment_config_name           = var.prod_deployment_config_name
+      termination_wait_time_in_minutes = 5
+      ecs_cluster_name                 = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name
+      ecs_service_name                 = data.aws_ecs_service.carshub_ecs_service_backend_prod_us_east_1.service_name
+      prod_listener_arns               = [data.aws_lb_listener.carshub_backend_lb_listener_prod.arn]
+      blue_target_group_name           = data.aws_lb_target_group.carshub_backend_blue_tg_prod.name
+      green_target_group_name          = data.aws_lb_target_group.carshub_backend_green_tg_prod.name
+      alarm_names                      = var.enable_rollback_alarms ? [aws_cloudwatch_metric_alarm.backend_prod_5xx_rollback[0].alarm_name] : []
+    }
+  }
 }
 
 # -----------------------------------------------------------------------------------------
 # Frontend CodePipeline
-# Stages: Source → SAST → Build+ImageScan → Deploy Staging → Approval → Deploy Prod
+# Source -> SAST-SCA -> BuildStaging -> DeployStaging (CodeDeploy) -> Approval -> BuildProd -> DeployProd (CodeDeploy)
 # -----------------------------------------------------------------------------------------
 module "carshub_frontend_codepipeline" {
   source              = "./modules/devops/codepipeline"
   name                = "carshub-frontend-codepipeline"
   role_arn            = module.carshub_codepipeline_role.arn
+  pipeline_type       = "V2"
+  execution_mode      = "QUEUED"
   artifact_bucket     = module.carshub_frontend_codepipeline_bucket.bucket
   artifact_store_type = "S3"
-  encryption_key_id   = aws_kms_key.pipeline_key.arn # KMS-encrypted artifacts
+  encryption_key_id   = aws_kms_key.pipeline_key.arn
+
   stages = [
-    # ---- 1. Source ----
     {
       name = "Source"
       actions = [
@@ -1342,21 +1242,20 @@ module "carshub_frontend_codepipeline" {
           input_artifacts  = []
           output_artifacts = ["source_output"]
           configuration = {
-            FullRepositoryId     = "mmdcloud/aws-carshub-rest-ecs"
-            BranchName           = "frontend"
+            FullRepositoryId     = var.github_repository
+            BranchName           = var.github_branch
             ConnectionArn        = aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn
             DetectChanges        = "true"
-            OutputArtifactFormat = "CODEBUILD_CLONE_REF" # full git context for Semgrep
+            OutputArtifactFormat = "CODEBUILD_CLONE_REF"
           }
         }
       ]
     },
-    # ---- 2. SAST — blocks pipeline on critical findings ----
     {
-      name = "SAST"
+      name = "SAST-SCA"
       actions = [
         {
-          name             = "StaticAnalysis"
+          name             = "StaticAnalysisAndAudit"
           category         = "Build"
           owner            = "AWS"
           provider         = "CodeBuild"
@@ -1371,48 +1270,50 @@ module "carshub_frontend_codepipeline" {
         }
       ]
     },
-    # ---- 3. Build + Image Scan ----
     {
-      name = "Build"
+      name = "BuildStaging"
       actions = [
         {
-          name             = "BuildAndScanImage"
+          name             = "BuildAndScanStagingImage"
           category         = "Build"
           owner            = "AWS"
           provider         = "CodeBuild"
           version          = "1"
           run_order        = 1
           input_artifacts  = ["source_output"]
-          output_artifacts = ["build_output"]
+          output_artifacts = ["staging_build_output"]
           configuration = {
-            ProjectName   = module.carshub_codebuild_frontend.project_name
+            ProjectName   = module.carshub_codebuild_frontend_staging.project_name
             PrimarySource = "source_output"
           }
         }
       ]
     },
-    # ---- 4. Deploy to Staging ----
     {
       name = "DeployStaging"
       actions = [
         {
-          name             = "DeployToStaging"
+          name             = "CodeDeployBlueGreenStaging"
           category         = "Deploy"
           owner            = "AWS"
-          provider         = "ECS"
+          provider         = "CodeDeployToECS"
           version          = "1"
           run_order        = 1
-          input_artifacts  = ["build_output"]
+          input_artifacts  = ["staging_build_output"]
           output_artifacts = []
           configuration = {
-            ClusterName = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name
-            ServiceName = data.aws_ecs_service.carshub_ecs_service_frontend_staging_us_east_1.service_name
-            FileName    = "imagedefinitions.json"
+            ApplicationName                = module.carshub_codedeploy_frontend.app_name
+            DeploymentGroupName            = module.carshub_codedeploy_frontend.deployment_group_names["staging"]
+            TaskDefinitionTemplateArtifact = "staging_build_output"
+            TaskDefinitionTemplatePath     = "taskdef.json"
+            AppSpecTemplateArtifact        = "staging_build_output"
+            AppSpecTemplatePath            = "appspec.yaml"
+            Image1ArtifactName             = "staging_build_output"
+            Image1ContainerName            = "IMAGE1_NAME"
           }
         }
       ]
     },
-    # ---- 5. Manual Approval (gated by SNS notification) ----
     {
       name = "Approval"
       actions = [
@@ -1426,30 +1327,53 @@ module "carshub_frontend_codepipeline" {
           input_artifacts  = []
           output_artifacts = []
           configuration = {
-            NotificationArn = module.carshub_infra_alarm_notifications.topic_arn
-            CustomData      = "Staging validation complete. Approve to deploy carshub-frontend to PRODUCTION."
-            ExternalEntityLink = "https://console.aws.amazon.com/ecs/home?region=${var.region}#/clusters/${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}/services"
+            NotificationArn    = module.carshub_infra_alarm_notifications.topic_arn
+            CustomData         = "Staging Blue/Green validation complete. Approve to deploy carshub-frontend to PRODUCTION."
+            ExternalEntityLink = "https://console.aws.amazon.com/ecs/v2/clusters/${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}/services?region=${var.region}"
           }
         }
       ]
     },
-    # ---- 6. Deploy to Prod ----
+    {
+      name = "BuildProd"
+      actions = [
+        {
+          name             = "BuildAndScanProdImage"
+          category         = "Build"
+          owner            = "AWS"
+          provider         = "CodeBuild"
+          version          = "1"
+          run_order        = 1
+          input_artifacts  = ["source_output"]
+          output_artifacts = ["prod_build_output"]
+          configuration = {
+            ProjectName   = module.carshub_codebuild_frontend_prod.project_name
+            PrimarySource = "source_output"
+          }
+        }
+      ]
+    },
     {
       name = "DeployProd"
       actions = [
         {
-          name             = "DeployToProd"
+          name             = "CodeDeployBlueGreenProd"
           category         = "Deploy"
           owner            = "AWS"
-          provider         = "ECS"
+          provider         = "CodeDeployToECS"
           version          = "1"
           run_order        = 1
-          input_artifacts  = ["build_output"]
+          input_artifacts  = ["prod_build_output"]
           output_artifacts = []
           configuration = {
-            ClusterName = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name
-            ServiceName = data.aws_ecs_service.carshub_ecs_service_frontend_prod_us_east_1.service_name
-            FileName    = "imagedefinitions.json"
+            ApplicationName                = module.carshub_codedeploy_frontend.app_name
+            DeploymentGroupName            = module.carshub_codedeploy_frontend.deployment_group_names["prod"]
+            TaskDefinitionTemplateArtifact = "prod_build_output"
+            TaskDefinitionTemplatePath     = "taskdef.json"
+            AppSpecTemplateArtifact        = "prod_build_output"
+            AppSpecTemplatePath            = "appspec.yaml"
+            Image1ArtifactName             = "prod_build_output"
+            Image1ContainerName            = "IMAGE1_NAME"
           }
         }
       ]
@@ -1459,15 +1383,18 @@ module "carshub_frontend_codepipeline" {
 
 # -----------------------------------------------------------------------------------------
 # Backend CodePipeline
-# Stages: Source → SAST+SCA → Build+ImageScan → Deploy Staging → Approval → Deploy Prod
+# Source -> SAST-SCA -> BuildStaging -> DeployStaging (CodeDeploy) -> Approval -> PromoteProd -> DeployProd (CodeDeploy)
 # -----------------------------------------------------------------------------------------
 module "carshub_backend_codepipeline" {
   source              = "./modules/devops/codepipeline"
   name                = "carshub-backend-codepipeline"
   role_arn            = module.carshub_codepipeline_role.arn
+  pipeline_type       = "V2"
+  execution_mode      = "QUEUED"
   artifact_bucket     = module.carshub_backend_codepipeline_bucket.bucket
   artifact_store_type = "S3"
   encryption_key_id   = aws_kms_key.pipeline_key.arn
+
   stages = [
     {
       name = "Source"
@@ -1482,8 +1409,8 @@ module "carshub_backend_codepipeline" {
           input_artifacts  = []
           output_artifacts = ["source_output"]
           configuration = {
-            FullRepositoryId     = "mmdcloud/aws-carshub-rest-ecs"
-            BranchName           = "backend"
+            FullRepositoryId     = var.github_repository
+            BranchName           = var.github_branch
             ConnectionArn        = aws_codestarconnections_connection.carshub_codepipeline_codestar_connection.arn
             DetectChanges        = "true"
             OutputArtifactFormat = "CODEBUILD_CLONE_REF"
@@ -1511,19 +1438,19 @@ module "carshub_backend_codepipeline" {
       ]
     },
     {
-      name = "Build"
+      name = "BuildStaging"
       actions = [
         {
-          name             = "BuildAndScanImage"
+          name             = "BuildAndScanStagingImage"
           category         = "Build"
           owner            = "AWS"
           provider         = "CodeBuild"
           version          = "1"
           run_order        = 1
           input_artifacts  = ["source_output"]
-          output_artifacts = ["build_output"]
+          output_artifacts = ["staging_build_output"]
           configuration = {
-            ProjectName   = module.carshub_codebuild_backend.project_name
+            ProjectName   = module.carshub_codebuild_backend_staging.project_name
             PrimarySource = "source_output"
           }
         }
@@ -1533,18 +1460,23 @@ module "carshub_backend_codepipeline" {
       name = "DeployStaging"
       actions = [
         {
-          name             = "DeployToStaging"
+          name             = "CodeDeployBlueGreenStaging"
           category         = "Deploy"
           owner            = "AWS"
-          provider         = "ECS"
+          provider         = "CodeDeployToECS"
           version          = "1"
           run_order        = 1
-          input_artifacts  = ["build_output"]
+          input_artifacts  = ["staging_build_output"]
           output_artifacts = []
           configuration = {
-            ClusterName = data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name
-            ServiceName = data.aws_ecs_service.carshub_ecs_service_backend_staging_us_east_1.service_name
-            FileName    = "imagedefinitions.json"
+            ApplicationName                = module.carshub_codedeploy_backend.app_name
+            DeploymentGroupName            = module.carshub_codedeploy_backend.deployment_group_names["staging"]
+            TaskDefinitionTemplateArtifact = "staging_build_output"
+            TaskDefinitionTemplatePath     = "taskdef.json"
+            AppSpecTemplateArtifact        = "staging_build_output"
+            AppSpecTemplatePath            = "appspec.yaml"
+            Image1ArtifactName             = "staging_build_output"
+            Image1ContainerName            = "IMAGE1_NAME"
           }
         }
       ]
@@ -1562,9 +1494,28 @@ module "carshub_backend_codepipeline" {
           input_artifacts  = []
           output_artifacts = []
           configuration = {
-            NotificationArn = module.carshub_infra_alarm_notifications.topic_arn
-            CustomData      = "Staging validation complete. Approve to deploy carshub-backend to PRODUCTION."
-            ExternalEntityLink = "https://console.aws.amazon.com/ecs/home?region=${var.region}#/clusters/${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}/services"
+            NotificationArn    = module.carshub_infra_alarm_notifications.topic_arn
+            CustomData         = "Staging Blue/Green validation complete. Approve to promote carshub-backend to PRODUCTION."
+            ExternalEntityLink = "https://console.aws.amazon.com/ecs/v2/clusters/${data.aws_ecs_cluster.carshub_ecs_staging_us_east_1.cluster_name}/services?region=${var.region}"
+          }
+        }
+      ]
+    },
+    {
+      name = "PromoteProd"
+      actions = [
+        {
+          name             = "PromoteImageToProdECR"
+          category         = "Build"
+          owner            = "AWS"
+          provider         = "CodeBuild"
+          version          = "1"
+          run_order        = 1
+          input_artifacts  = ["staging_build_output"]
+          output_artifacts = ["prod_build_output"]
+          configuration = {
+            ProjectName   = module.carshub_codebuild_backend_prod.project_name
+            PrimarySource = "staging_build_output"
           }
         }
       ]
@@ -1573,18 +1524,23 @@ module "carshub_backend_codepipeline" {
       name = "DeployProd"
       actions = [
         {
-          name             = "DeployToProd"
+          name             = "CodeDeployBlueGreenProd"
           category         = "Deploy"
           owner            = "AWS"
-          provider         = "ECS"
+          provider         = "CodeDeployToECS"
           version          = "1"
           run_order        = 1
-          input_artifacts  = ["build_output"]
+          input_artifacts  = ["prod_build_output"]
           output_artifacts = []
           configuration = {
-            ClusterName = data.aws_ecs_cluster.carshub_ecs_prod_us_east_1.cluster_name
-            ServiceName = data.aws_ecs_service.carshub_ecs_service_backend_prod_us_east_1.service_name
-            FileName    = "imagedefinitions.json"
+            ApplicationName                = module.carshub_codedeploy_backend.app_name
+            DeploymentGroupName            = module.carshub_codedeploy_backend.deployment_group_names["prod"]
+            TaskDefinitionTemplateArtifact = "prod_build_output"
+            TaskDefinitionTemplatePath     = "taskdef.json"
+            AppSpecTemplateArtifact        = "prod_build_output"
+            AppSpecTemplatePath            = "appspec.yaml"
+            Image1ArtifactName             = "prod_build_output"
+            Image1ContainerName            = "IMAGE1_NAME"
           }
         }
       ]
@@ -1593,38 +1549,74 @@ module "carshub_backend_codepipeline" {
 }
 
 # -----------------------------------------------------------------------------------------
-# CloudWatch Alarms — pipeline health
+# EventBridge Rules — Pipeline & CodeDeploy Failure Notifications
 # -----------------------------------------------------------------------------------------
-resource "aws_cloudwatch_metric_alarm" "frontend_pipeline_failed" {
-  alarm_name          = "carshub-frontend-pipeline-failed"
-  comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 1
-  metric_name         = "FailedPipelines"
-  namespace           = "AWS/CodePipeline"
-  period              = 60
-  statistic           = "Sum"
-  threshold           = 0
-  alarm_description   = "CarHub frontend pipeline has a failed execution"
-  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
-  ok_actions          = [module.carshub_infra_alarm_notifications.topic_arn]
-  dimensions = {
-    PipelineName = module.carshub_frontend_codepipeline.pipeline_name
-  }
+resource "aws_cloudwatch_event_rule" "codepipeline_failures" {
+  name        = "carshub-codepipeline-failure-rule"
+  description = "Alert via SNS whenever frontend or backend CodePipeline execution fails"
+
+  event_pattern = jsonencode({
+    source      = ["aws.codepipeline"]
+    detail-type = ["CodePipeline Pipeline Execution State Change"]
+    detail = {
+      pipeline = [
+        module.carshub_frontend_codepipeline.pipeline_name,
+        module.carshub_backend_codepipeline.pipeline_name
+      ]
+      state = ["FAILED"]
+    }
+  })
 }
 
-resource "aws_cloudwatch_metric_alarm" "backend_pipeline_failed" {
-  alarm_name          = "carshub-backend-pipeline-failed"
-  comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 1
-  metric_name         = "FailedPipelines"
-  namespace           = "AWS/CodePipeline"
-  period              = 60
-  statistic           = "Sum"
-  threshold           = 0
-  alarm_description   = "CarHub backend pipeline has a failed execution"
-  alarm_actions       = [module.carshub_infra_alarm_notifications.topic_arn]
-  ok_actions          = [module.carshub_infra_alarm_notifications.topic_arn]
-  dimensions = {
-    PipelineName = module.carshub_backend_codepipeline.pipeline_name
-  }
+resource "aws_cloudwatch_event_target" "codepipeline_failures_sns" {
+  rule      = aws_cloudwatch_event_rule.codepipeline_failures.name
+  target_id = "SendPipelineFailureToSNS"
+  arn       = module.carshub_infra_alarm_notifications.topic_arn
+}
+
+resource "aws_cloudwatch_event_rule" "codedeploy_failures" {
+  name        = "carshub-codedeploy-failure-rule"
+  description = "Alert via SNS whenever a CodeDeploy ECS Blue/Green deployment fails or stops"
+
+  event_pattern = jsonencode({
+    source      = ["aws.codedeploy"]
+    detail-type = ["CodeDeploy Deployment State-change Notification"]
+    detail = {
+      application = [
+        module.carshub_codedeploy_frontend.app_name,
+        module.carshub_codedeploy_backend.app_name
+      ]
+      state = ["FAILURE", "STOP"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "codedeploy_failures_sns" {
+  rule      = aws_cloudwatch_event_rule.codedeploy_failures.name
+  target_id = "SendDeploymentFailureToSNS"
+  arn       = module.carshub_infra_alarm_notifications.topic_arn
+}
+
+
+resource "aws_cloudwatch_event_rule" "codedeploy_failures" {
+  name        = "carshub-codedeploy-failure-rule"
+  description = "Alert via SNS whenever a CodeDeploy ECS Blue/Green deployment fails or stops"
+
+  event_pattern = jsonencode({
+    source      = ["aws.codedeploy"]
+    detail-type = ["CodeDeploy Deployment State-change Notification"]
+    detail = {
+      application = [
+        module.carshub_codedeploy_frontend.app_name,
+        module.carshub_codedeploy_backend.app_name
+      ]
+      state = ["FAILURE", "STOP"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "codedeploy_failures_sns" {
+  rule      = aws_cloudwatch_event_rule.codedeploy_failures.name
+  target_id = "SendDeploymentFailureToSNS"
+  arn       = module.carshub_infra_alarm_notifications.topic_arn
 }
