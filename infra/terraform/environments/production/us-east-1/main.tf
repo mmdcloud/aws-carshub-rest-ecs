@@ -1222,7 +1222,7 @@ module "carshub_media_update_function" {
   env_variables = {
     SECRET_NAME = module.carshub_db_credentials.name
     DB_HOST     = tostring(split(":", module.carshub_db.endpoint)[0])
-    DB_NAME     = var.db_name
+    DB_NAME     = "carshubdb${var.env}useast1"
     REGION      = var.region
   }
   handler                 = "lambda.lambda_handler"
